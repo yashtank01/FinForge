@@ -24,6 +24,19 @@ app.get("/api/health", (req, res) => {
   res.json({ message: "FinForge Backend is live!" });
 });
 
+app.post('/api/admin/login', (req, res) => {
+    const { masterKey } = req.body;
+    
+    // You can change this string to whatever password you want!
+    const SECRET_KEY = "admin123"; 
+
+    if (masterKey === SECRET_KEY) {
+        res.status(200).json({ success: true, message: "Welcome Admin" });
+    } else {
+        res.status(401).json({ success: false, message: "Invalid Master Key" });
+    }
+});
+
 // Database Connection
 mongoose
   .connect(process.env.MONGO_URI)
