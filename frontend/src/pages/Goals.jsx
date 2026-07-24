@@ -8,7 +8,7 @@ export default function Goals() {
   });
   const [form, setForm] = useState({ title: '', targetAmount: '', deadline: '2026-12-31' });
   const [customAmounts, setCustomAmounts] = useState({});
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   const fetchGoals = async () => {
     const res = await fetch(`https://finforge-backend-dvlz.onrender.com/api/goals/${user.id}`);

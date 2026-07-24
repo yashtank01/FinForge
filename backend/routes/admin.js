@@ -21,8 +21,8 @@ router.get('/stats', async (req, res) => {
     const totalTransactions = await Transaction.countDocuments();
     const totalHabits = await Habit.countDocuments();
     const totalGoals = await Goal.countDocuments();
-    const recentUsers = await User.find().select('-password').sort({ createdAt: -1 }).limit(5);
-    const feedbacks = await Feedback.find().sort({ date: -1 }); // Fetch Feedbacks
+    const recentUsers = await User.find().sort({ createdAt: -1 });
+    const feedbacks = await Feedback.find().sort({ date: -1 }); 
     
     res.json({ totalUsers, totalTransactions, totalHabits, totalGoals, recentUsers, feedbacks });
   } catch (err) { res.status(500).json({ message: err.message }); }

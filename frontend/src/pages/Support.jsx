@@ -4,7 +4,7 @@ import { MessageSquare, Send, CheckCircle } from 'lucide-react';
 export default function Support() {
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -7,7 +7,7 @@ export default function Transactions() {
     return JSON.parse(sessionStorage.getItem('cached_trans')) || [];
   });
   const [form, setForm] = useState({ title: '', amount: '', category: 'General', type: 'expense' });
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   const fetchTransactions = async () => {
     const res = await fetch(`https://finforge-backend-dvlz.onrender.com/api/transactions/${user.id}`);

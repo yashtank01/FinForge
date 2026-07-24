@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Shield, Users, Activity, Target, Database, LogOut } from 'lucide-react';
 
 export default function Admin() {
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(!!localStorage.getItem('adminToken'));
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(!!sessionStorage.getItem('adminToken'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -35,7 +35,7 @@ export default function Admin() {
       
       if (!res.ok) throw new Error(data.message);
       
-      localStorage.setItem('adminToken', data.token);
+      sessionStorage.setItem('adminToken', data.token);
       setIsAdminLoggedIn(true);
     } catch (err) {
       setError(err.message);
@@ -43,7 +43,7 @@ export default function Admin() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    sessionStorage.removeItem('adminToken');
     setIsAdminLoggedIn(false);
   };
 

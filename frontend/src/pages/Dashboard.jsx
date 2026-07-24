@@ -4,7 +4,7 @@ import { TrendingUp, TrendingDown, DollarSign, Wallet, Bell } from 'lucide-react
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   // PRO TRICK: Instantly load cached data if it exists, otherwise start empty.
   // This completely eliminates the loading screen!

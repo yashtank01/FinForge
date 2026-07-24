@@ -8,7 +8,7 @@ export default function Habits() {
   });
   const [title, setTitle] = useState('');
   const [frequency, setFrequency] = useState('Daily');
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   const fetchHabits = async () => {
     const res = await fetch(`https://finforge-backend-dvlz.onrender.com/api/habits/${user.id}`);

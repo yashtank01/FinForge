@@ -6,7 +6,7 @@ export default function Analytics() {
   const [transactions, setTransactions] = useState(() => {
     return JSON.parse(sessionStorage.getItem('cached_trans')) || [];
   });
-  const user = JSON.parse(localStorage.getItem('user'));
+  const user = JSON.parse(sessionStorage.getItem('user'));
 
   useEffect(() => {
     const fetchTransactions = async () => {

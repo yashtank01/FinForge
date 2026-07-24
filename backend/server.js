@@ -9,7 +9,13 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
-// Add these two lines right here:
+
+
+app.get('/', (req, res) => {
+    res.status(200).send('FinForge API is awake and running!');
+});
+
+// Routes
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/transactions", require("./routes/transactions"));
 app.use("/api/habits", require("./routes/habits"));
@@ -24,10 +30,11 @@ app.get("/api/health", (req, res) => {
   res.json({ message: "FinForge Backend is live!" });
 });
 
+// Admin Master Key Route
 app.post('/api/admin/login', (req, res) => {
     const { masterKey } = req.body;
     
-    // You can change this string to whatever password you want!
+    
     const SECRET_KEY = "admin123"; 
 
     if (masterKey === SECRET_KEY) {

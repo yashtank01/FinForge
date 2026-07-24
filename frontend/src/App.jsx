@@ -10,7 +10,7 @@ import Goals from './pages/Goals';
 import Analytics from './pages/Analytics';
 import Support from './pages/Support';
 import Admin from './pages/Admin';
-import AdminLogin from './pages/AdminLogin';
+
 
 const DashboardLayout = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -34,7 +34,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
-        <Route path="/admin-login" element={<AdminLogin />} />
+      
         
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
