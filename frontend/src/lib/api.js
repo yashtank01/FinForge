@@ -1,4 +1,12 @@
-const rawBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+const defaultBaseUrl = isLocalHost
+  ? 'http://localhost:5000'
+  : 'https://finforge-backend-dvlz.onrender.com';
+
+const rawBaseUrl = import.meta.env.VITE_API_URL || defaultBaseUrl;
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 
 const CACHE_KEYS = ['cached_trans', 'cached_habits', 'cached_goals'];
