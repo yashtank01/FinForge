@@ -1,66 +1,94 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const dotenv = require("dotenv");
-const cors = require("cors");
+const express = require('express');
+const mongoose = require('mongoose');
+const dotenv = require('dotenv');
+const cors = require('cors');
 
 dotenv.config();
 
+if (!process.env.MONGO_URI) {
+  console.error('❌ Missing required MONGO_URI environment variable.');
+  process.exit(1);
+}
+
+if (!process.env.JWT_SECRET) {
+  console.error('❌ Missing required JWT_SECRET environment variable.');
+  process.exit(1);
+}
+
 const app = express();
 
-app.use(cors({
-  origin: [
-    "https://finforgeweb.vercel.app", 
-    "http://localhost:5173",          
-    "http://localhost:3000"           
-  ],
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  credentials: true
-}));
+const allowedOrigins = [
+  'https://finforgeweb.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  ...(process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim()) : []),
+];
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    credentials: true,
+  })
+);
 app.use(express.json());
 
-
 app.get('/', (req, res) => {
-    res.status(200).send('FinForge API is awake and running!');
+  res.status(200).send('FinForge API is awake and running!');
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ message: 'FinForge Backend is live!' });
 });
 
 // Routes
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/transactions", require("./routes/transactions"));
-app.use("/api/habits", require("./routes/habits"));
-app.use("/api/goals", require("./routes/goals"));
-app.use("/api/admin", require("./routes/admin"));
-app.use("/api/feedback", require("./routes/feedback"));
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/transactions', require('./routes/transactions'));
+app.use('/api/habits', require('./routes/habits'));
+app.use('/api/goals', require('./routes/goals'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/feedback', require('./routes/feedback'));
+
+// 404 handler for unknown API routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ message: 'API route not found' });
+});
+
+// Centralized error handler
+app.use((err, req, res, next) => {
+  if (err.name === 'CastError') {
+    return res.status(400).json({ message: 'Invalid resource ID' });
+  }
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({ message: err.message });
+  }
+  if (err.message === 'Not allowed by CORS') {
+    return res.status(403).json({ message: 'Origin not allowed by CORS' });
+  }
+  console.error('Unhandled server error:', err);
+  return res.status(500).json({ message: 'Internal server error' });
+});
 
 const PORT = process.env.PORT || 5000;
 
-// Test API Route
-app.get("/api/health", (req, res) => {
-  res.json({ message: "FinForge Backend is live!" });
-});
-
-// Admin Master Key Route
-app.post('/api/admin/login', (req, res) => {
-    const { masterKey } = req.body;
-    
-    
-    const SECRET_KEY = "admin123"; 
-
-    if (masterKey === SECRET_KEY) {
-        res.status(200).json({ success: true, message: "Welcome Admin" });
-    } else {
-        res.status(401).json({ success: false, message: "Invalid Master Key" });
-    }
-});
-
-// Database Connection
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("✅ MongoDB Connected Successfully!");
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running on http://localhost:${PORT}`);
+if (require.main === module) {
+  mongoose
+    .connect(process.env.MONGO_URI)
+    .then(() => {
+      console.log('✅ MongoDB Connected Successfully!');
+      app.listen(PORT, () => {
+        console.log(`🚀 Server running on http://localhost:${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error('❌ MongoDB Connection Error:', error);
+      process.exit(1);
     });
-  })
-  .catch((error) => {
-    console.error("❌ MongoDB Connection Error:", error);
-  });
+}
+
+module.exports = app;

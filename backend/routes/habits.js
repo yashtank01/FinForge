@@ -1,53 +1,126 @@
 const express = require('express');
 const Habit = require('../models/Habit');
+const { requireAuth } = require('../middleware/auth');
+
 const router = express.Router();
 
-// Get habits for a user
-router.get('/:userId', async (req, res) => {
+const ALLOWED_FREQUENCIES = new Set(['Daily', 'Weekly', 'Monthly']);
+
+function isSameCalendarDay(a, b) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function serializeHabit(habit) {
+  const obj = habit.toObject();
+  const completedToday = Boolean(
+    obj.lastCompleted && isSameCalendarDay(new Date(obj.lastCompleted), new Date())
+  );
+  return { ...obj, completedToday };
+}
+
+router.use(requireAuth);
+
+// Get habits for the authenticated user
+router.get('/', async (req, res, next) => {
   try {
-    const habits = await Habit.find({ userId: req.params.userId });
-    res.json(habits);
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    const habits = await Habit.find({ userId: req.user.id });
+    return res.json(habits.map(serializeHabit));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Backward-compatible route with ownership check
+router.get('/:userId', async (req, res, next) => {
+  try {
+    if (req.params.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    const habits = await Habit.find({ userId: req.user.id });
+    return res.json(habits.map(serializeHabit));
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Add a new habit
-router.post('/', async (req, res) => {
+router.post('/', async (req, res, next) => {
   try {
-    const newHabit = new Habit(req.body);
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+    const frequency = ALLOWED_FREQUENCIES.has(req.body.frequency) ? req.body.frequency : 'Daily';
+
+    if (!title) {
+      return res.status(400).json({ message: 'Habit title is required' });
+    }
+
+    const newHabit = new Habit({
+      userId: req.user.id,
+      title,
+      frequency,
+    });
+
     await newHabit.save();
-    res.status(201).json(newHabit);
-  } catch (err) { res.status(400).json({ message: err.message }); }
+    return res.status(201).json(serializeHabit(newHabit));
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Mark habit as completed for the day
-router.put('/:id/complete', async (req, res) => {
+router.put('/:id/complete', async (req, res, next) => {
   try {
     const habit = await Habit.findById(req.params.id);
-    
-    // Check if it was already completed today
-    const today = new Date().toDateString();
-    const lastComplete = habit.lastCompleted ? new Date(habit.lastCompleted).toDateString() : null;
-    
-    if (today === lastComplete) {
+    if (!habit) {
+      return res.status(404).json({ message: 'Habit not found' });
+    }
+    if (habit.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    const now = new Date();
+    const lastComplete = habit.lastCompleted ? new Date(habit.lastCompleted) : null;
+
+    if (lastComplete && isSameCalendarDay(now, lastComplete)) {
       return res.status(400).json({ message: 'Habit already completed today!' });
     }
 
-    habit.streak += 1;
+    if (habit.frequency === 'Daily' && lastComplete) {
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      habit.streak = isSameCalendarDay(yesterday, lastComplete) ? habit.streak + 1 : 1;
+    } else {
+      habit.streak += 1;
+    }
+
     habit.completedToday = true;
-    habit.lastCompleted = new Date();
+    habit.lastCompleted = now;
     await habit.save();
-    res.json(habit);
-  } catch (err) { 
-    res.status(500).json({ message: err.message }); 
+    return res.json(serializeHabit(habit));
+  } catch (err) {
+    return next(err);
   }
 });
 
 // Delete a habit
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', async (req, res, next) => {
   try {
-    await Habit.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Habit deleted' });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    const habit = await Habit.findById(req.params.id);
+    if (!habit) {
+      return res.status(404).json({ message: 'Habit not found' });
+    }
+    if (habit.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    await habit.deleteOne();
+    return res.json({ message: 'Habit deleted' });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 module.exports = router;

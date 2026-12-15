@@ -1,45 +1,112 @@
 const express = require('express');
 const Goal = require('../models/Goal');
+const { requireAuth } = require('../middleware/auth');
+
 const router = express.Router();
 
-// Get goals for a user
-router.get('/:userId', async (req, res) => {
+router.use(requireAuth);
+
+// Get goals for the authenticated user
+router.get('/', async (req, res, next) => {
   try {
-    const goals = await Goal.find({ userId: req.params.userId });
-    res.json(goals);
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    const goals = await Goal.find({ userId: req.user.id });
+    return res.json(goals);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Backward-compatible route with ownership check
+router.get('/:userId', async (req, res, next) => {
+  try {
+    if (req.params.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    const goals = await Goal.find({ userId: req.user.id });
+    return res.json(goals);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Add a new goal
-router.post('/', async (req, res) => {
+router.post('/', async (req, res, next) => {
   try {
-    const newGoal = new Goal(req.body);
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+    const targetAmount = Number(req.body.targetAmount);
+    const currentAmount = req.body.currentAmount !== undefined ? Number(req.body.currentAmount) : 0;
+    const deadline = typeof req.body.deadline === 'string' ? req.body.deadline.trim() : '';
+    const color = typeof req.body.color === 'string' && req.body.color.trim() ? req.body.color.trim() : 'emerald';
+
+    if (!title) {
+      return res.status(400).json({ message: 'Goal title is required' });
+    }
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+      return res.status(400).json({ message: 'Target amount must be a positive number' });
+    }
+    if (!Number.isFinite(currentAmount) || currentAmount < 0) {
+      return res.status(400).json({ message: 'Current amount cannot be negative' });
+    }
+    if (!deadline) {
+      return res.status(400).json({ message: 'Goal deadline is required' });
+    }
+
+    const newGoal = new Goal({
+      userId: req.user.id,
+      title,
+      targetAmount,
+      currentAmount,
+      deadline,
+      color,
+    });
+
     await newGoal.save();
-    res.status(201).json(newGoal);
-  } catch (err) { res.status(400).json({ message: err.message }); }
+    return res.status(201).json(newGoal);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // Add or withdraw money from a goal
-router.put('/:id/add', async (req, res) => {
+router.put('/:id/add', async (req, res, next) => {
   try {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount === 0) {
+      return res.status(400).json({ message: 'Amount must be a valid non-zero number' });
+    }
+
     const goal = await Goal.findById(req.params.id);
-    goal.currentAmount += Number(req.body.amount);
-    
-    // Prevent the amount from dropping below 0
-    if (goal.currentAmount < 0) goal.currentAmount = 0; 
-    
+    if (!goal) {
+      return res.status(404).json({ message: 'Goal not found' });
+    }
+    if (goal.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    goal.currentAmount = Math.max(0, goal.currentAmount + amount);
     await goal.save();
-    res.json(goal);
-  } catch (err) { 
-    res.status(500).json({ message: err.message }); 
+    return res.json(goal);
+  } catch (err) {
+    return next(err);
   }
 });
 
 // Delete a goal
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', async (req, res, next) => {
   try {
-    await Goal.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Goal deleted' });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+    const goal = await Goal.findById(req.params.id);
+    if (!goal) {
+      return res.status(404).json({ message: 'Goal not found' });
+    }
+    if (goal.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    await goal.deleteOne();
+    return res.json({ message: 'Goal deleted' });
+  } catch (err) {
+    return next(err);
+  }
 });
+
 module.exports = router;
