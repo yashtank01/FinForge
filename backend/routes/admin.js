@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
+const Budget = require('../models/Budget');
 const Feedback = require('../models/Feedback');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 
@@ -69,6 +70,7 @@ router.delete('/users/:id', requireAuth, requireAdmin, async (req, res, next) =>
       Transaction.deleteMany({ userId }),
       Habit.deleteMany({ userId }),
       Goal.deleteMany({ userId }),
+      Budget.deleteMany({ userId }),
       Feedback.deleteMany({ userId }),
     ]);
 

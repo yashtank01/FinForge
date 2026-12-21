@@ -1,0 +1,304 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PiggyBank, PlusCircle, Trash2, AlertTriangle, CheckCircle2, AlertCircle } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+
+const BUDGET_CATEGORIES = [
+  'Food',
+  'Housing',
+  'Transport',
+  'Entertainment',
+  'Utilities',
+  'Shopping',
+  'Healthcare',
+  'General',
+];
+
+function getCurrentMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export default function Budgets() {
+  const navigate = useNavigate();
+  const [month, setMonth] = useState(getCurrentMonth);
+  const [budgets, setBudgets] = useState([]);
+  const [category, setCategory] = useState('Food');
+  const [limit, setLimit] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  const loadBudgets = useCallback(
+    async (targetMonth) => {
+      try {
+        const data = await apiRequest(`/api/budgets?month=${encodeURIComponent(targetMonth)}`);
+        setBudgets(data.budgets || []);
+        setError('');
+      } catch (err) {
+        if (err.status === 401) {
+          navigate('/auth', { replace: true });
+          return;
+        }
+        setError(err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [navigate]
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    apiRequest(`/api/budgets?month=${encodeURIComponent(month)}`)
+      .then((data) => {
+        if (!isMounted) return;
+        setBudgets(data.budgets || []);
+        setError('');
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        if (err.status === 401) {
+          navigate('/auth', { replace: true });
+          return;
+        }
+        setError(err.message);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [month, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await apiRequest('/api/budgets', {
+        method: 'POST',
+        body: { category, limit: Number(limit), month },
+      });
+      setLimit('');
+      await loadBudgets(month);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this budget?')) return;
+    setError('');
+    try {
+      await apiRequest(`/api/budgets/${id}`, { method: 'DELETE' });
+      await loadBudgets(month);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const totalLimit = budgets.reduce((sum, b) => sum + b.limit, 0);
+  const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
+  const overallPercent = totalLimit > 0 ? Math.min(100, (totalSpent / totalLimit) * 100) : 0;
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-800">Monthly Budgets</h1>
+          <p className="text-slate-500 mt-1">
+            Set category spending caps and track live expenses automatically.
+          </p>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
+            Billing Month
+          </label>
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="bg-white border border-slate-200 rounded-xl py-2 px-4 text-slate-700 font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+          <AlertCircle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {budgets.length > 0 && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex flex-wrap justify-between items-center gap-4 mb-3">
+            <div>
+              <p className="text-sm font-medium text-slate-500">Monthly Budget Utilization</p>
+              <h2 className="text-2xl font-bold text-slate-800">
+                ₹{totalSpent.toLocaleString()}{' '}
+                <span className="text-base font-medium text-slate-400">
+                  / ₹{totalLimit.toLocaleString()}
+                </span>
+              </h2>
+            </div>
+            <span
+              className={`text-sm font-bold px-3 py-1 rounded-full ${
+                totalSpent > totalLimit
+                  ? 'bg-red-100 text-red-600'
+                  : totalSpent >= totalLimit * 0.8
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
+              }`}
+            >
+              {totalLimit > 0 ? `${((totalSpent / totalLimit) * 100).toFixed(1)}% Used` : '0% Used'}
+            </span>
+          </div>
+          <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+            <div
+              className={`h-3 rounded-full transition-all duration-700 ${
+                totalSpent > totalLimit
+                  ? 'bg-red-500'
+                  : totalSpent >= totalLimit * 0.8
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              }`}
+              style={{ width: `${overallPercent}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div>
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
+              Category
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:ring-1 focus:ring-emerald-500"
+            >
+              {BUDGET_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
+              Monthly Limit (₹)
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="any"
+              required
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              placeholder="e.g. 8000 (updates existing category if set)"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-colors"
+          >
+            <PlusCircle size={18} /> Save Budget
+          </button>
+        </form>
+      </div>
+
+      {isLoading ? (
+        <div className="text-slate-500 font-medium">Loading budgets...</div>
+      ) : budgets.length === 0 ? (
+        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 shadow-sm">
+          No budgets set for {month}. Add a category limit above to start tracking overspend alerts.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {budgets.map((budget) => {
+            const barWidth = Math.min(100, budget.percentUsed);
+            const isExceeded = budget.status === 'exceeded';
+            const isWarning = budget.status === 'warning';
+
+            return (
+              <div
+                key={budget._id}
+                className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`p-3 rounded-xl ${
+                          isExceeded
+                            ? 'bg-red-100 text-red-600'
+                            : isWarning
+                              ? 'bg-amber-100 text-amber-600'
+                              : 'bg-emerald-100 text-emerald-600'
+                        }`}
+                      >
+                        <PiggyBank size={22} />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-800">{budget.category}</h3>
+                        <p className="text-xs text-slate-400">{budget.month}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(budget._id)}
+                      aria-label={`Delete ${budget.category} budget`}
+                      className="text-slate-400 hover:text-red-500 transition-colors"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+
+                  <div className="flex justify-between text-sm font-medium mb-2">
+                    <span className="text-slate-500">
+                      Spent: ₹{budget.spent.toLocaleString()}
+                    </span>
+                    <span className="text-slate-800">
+                      Limit: ₹{budget.limit.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                    <div
+                      className={`h-2.5 rounded-full transition-all duration-700 ${
+                        isExceeded ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
+                  {isExceeded ? (
+                    <span className="flex items-center gap-1 text-red-600">
+                      <AlertTriangle size={14} /> Over by ₹{Math.abs(budget.remaining).toLocaleString()}
+                    </span>
+                  ) : isWarning ? (
+                    <span className="flex items-center gap-1 text-amber-600">
+                      <AlertTriangle size={14} /> ₹{budget.remaining.toLocaleString()} left
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-emerald-600">
+                      <CheckCircle2 size={14} /> ₹{budget.remaining.toLocaleString()} left
+                    </span>
+                  )}
+                  <span className="text-slate-500">{budget.percentUsed}%</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

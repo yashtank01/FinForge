@@ -36,7 +36,8 @@ router.post('/', async (req, res, next) => {
     const targetAmount = Number(req.body.targetAmount);
     const currentAmount = req.body.currentAmount !== undefined ? Number(req.body.currentAmount) : 0;
     const deadline = typeof req.body.deadline === 'string' ? req.body.deadline.trim() : '';
-    const color = typeof req.body.color === 'string' && req.body.color.trim() ? req.body.color.trim() : 'emerald';
+    const color =
+      typeof req.body.color === 'string' && req.body.color.trim() ? req.body.color.trim() : 'emerald';
 
     if (!title) {
       return res.status(400).json({ message: 'Goal title is required' });
@@ -62,6 +63,43 @@ router.post('/', async (req, res, next) => {
 
     await newGoal.save();
     return res.status(201).json(newGoal);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Update goal details
+router.put('/:id', async (req, res, next) => {
+  try {
+    const goal = await Goal.findById(req.params.id);
+    if (!goal) {
+      return res.status(404).json({ message: 'Goal not found' });
+    }
+    if (goal.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : goal.title;
+    const targetAmount =
+      req.body.targetAmount !== undefined ? Number(req.body.targetAmount) : goal.targetAmount;
+    const deadline =
+      typeof req.body.deadline === 'string' ? req.body.deadline.trim() : goal.deadline;
+
+    if (!title) {
+      return res.status(400).json({ message: 'Goal title is required' });
+    }
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+      return res.status(400).json({ message: 'Target amount must be a positive number' });
+    }
+    if (!deadline) {
+      return res.status(400).json({ message: 'Goal deadline is required' });
+    }
+
+    goal.title = title;
+    goal.targetAmount = targetAmount;
+    goal.deadline = deadline;
+    await goal.save();
+    return res.json(goal);
   } catch (err) {
     return next(err);
   }

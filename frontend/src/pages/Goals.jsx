@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Target, PlusCircle, Trash2, Calendar, AlertCircle } from 'lucide-react';
+import { Target, PlusCircle, Trash2, Calendar, Pencil, X, AlertCircle } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
+
+const QUICK_PRESETS = [500, 1000, 5000];
 
 export default function Goals() {
   const navigate = useNavigate();
   const [goals, setGoals] = useState(() => readSessionJson('cached_goals', []));
   const [form, setForm] = useState({ title: '', targetAmount: '', deadline: '2026-12-31' });
+  const [editingGoalId, setEditingGoalId] = useState(null);
   const [customAmounts, setCustomAmounts] = useState({});
   const [error, setError] = useState('');
 
@@ -48,26 +51,48 @@ export default function Goals() {
     };
   }, [navigate]);
 
+  const resetForm = () => {
+    setForm({ title: '', targetAmount: '', deadline: '2026-12-31' });
+    setEditingGoalId(null);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      await apiRequest('/api/goals', {
-        method: 'POST',
-        body: { ...form, targetAmount: Number(form.targetAmount) },
-      });
-      setForm({ title: '', targetAmount: '', deadline: '2026-12-31' });
+      const payload = { ...form, targetAmount: Number(form.targetAmount) };
+      if (editingGoalId) {
+        await apiRequest(`/api/goals/${editingGoalId}`, {
+          method: 'PUT',
+          body: payload,
+        });
+      } else {
+        await apiRequest('/api/goals', {
+          method: 'POST',
+          body: payload,
+        });
+      }
+      resetForm();
       await loadGoals();
     } catch (err) {
       setError(err.message);
     }
   };
 
-  const handleAdjustFunds = async (goalId, sign) => {
-    const rawValue = customAmounts[goalId];
-    const parsed = Number(rawValue);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setError('Enter a positive amount to add or withdraw.');
+  const handleStartEdit = (goal) => {
+    setEditingGoalId(goal._id);
+    setForm({
+      title: goal.title,
+      targetAmount: String(goal.targetAmount),
+      deadline: goal.deadline || '2026-12-31',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAdjustFunds = async (goalId, delta) => {
+    const parsed = Number(delta);
+    if (!Number.isFinite(parsed) || parsed === 0) {
+      setError('Enter a valid positive amount to add or withdraw.');
       return;
     }
 
@@ -75,7 +100,7 @@ export default function Goals() {
     try {
       await apiRequest(`/api/goals/${goalId}/add`, {
         method: 'PUT',
-        body: { amount: sign * parsed },
+        body: { amount: parsed },
       });
       setCustomAmounts((prev) => ({ ...prev, [goalId]: '' }));
       await loadGoals();
@@ -84,11 +109,21 @@ export default function Goals() {
     }
   };
 
+  const handleCustomAdjust = (goalId, sign) => {
+    const parsed = Number(customAmounts[goalId]);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setError('Enter a positive amount to add or withdraw.');
+      return;
+    }
+    handleAdjustFunds(goalId, sign * parsed);
+  };
+
   const handleDelete = async (goalId) => {
     if (!window.confirm('Delete this goal?')) return;
     setError('');
     try {
       await apiRequest(`/api/goals/${goalId}`, { method: 'DELETE' });
+      if (editingGoalId === goalId) resetForm();
       await loadGoals();
     } catch (err) {
       setError(err.message);
@@ -110,6 +145,21 @@ export default function Goals() {
       )}
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            {editingGoalId ? 'Edit Goal' : 'Create Goal'}
+          </h2>
+          {editingGoalId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
+            >
+              <X size={14} /> Cancel Edit
+            </button>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
@@ -155,7 +205,7 @@ export default function Goals() {
             type="submit"
             className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-colors"
           >
-            <PlusCircle size={18} /> Add Goal
+            <PlusCircle size={18} /> {editingGoalId ? 'Update Goal' : 'Add Goal'}
           </button>
         </form>
       </div>
@@ -186,21 +236,29 @@ export default function Goals() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-100">
                       {progress}%
                     </span>
                     <button
                       type="button"
+                      onClick={() => handleStartEdit(goal)}
+                      aria-label={`Edit ${goal.title}`}
+                      className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleDelete(goal._id)}
                       aria-label={`Delete ${goal.title}`}
-                      className="text-slate-400 hover:text-red-500 transition-colors"
+                      className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
                     >
-                      <Trash2 size={18} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
-                <div className="mt-6">
+                <div className="mt-4">
                   <div className="flex justify-between text-sm font-medium mb-2">
                     <span className="text-slate-500">
                       Saved: ₹{goal.currentAmount.toLocaleString()}
@@ -218,32 +276,47 @@ export default function Goals() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 flex gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  placeholder="Amount ₹"
-                  value={customValue}
-                  onChange={(e) =>
-                    setCustomAmounts({ ...customAmounts, [goal._id]: e.target.value })
-                  }
-                  className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleAdjustFunds(goal._id, 1)}
-                  className="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
-                >
-                  Add
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAdjustFunds(goal._id, -1)}
-                  className="bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
-                >
-                  Withdraw
-                </button>
+              <div className="mt-5 pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => handleAdjustFunds(goal._id, preset)}
+                      className="text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-lg transition-colors"
+                    >
+                      +₹{preset.toLocaleString()}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    placeholder="Amount ₹"
+                    value={customValue}
+                    onChange={(e) =>
+                      setCustomAmounts({ ...customAmounts, [goal._id]: e.target.value })
+                    }
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCustomAdjust(goal._id, 1)}
+                    className="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCustomAdjust(goal._id, -1)}
+                    className="bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
+                  >
+                    Withdraw
+                  </button>
+                </div>
               </div>
             </div>
           );

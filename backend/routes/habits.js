@@ -19,7 +19,11 @@ function serializeHabit(habit) {
   const completedToday = Boolean(
     obj.lastCompleted && isSameCalendarDay(new Date(obj.lastCompleted), new Date())
   );
-  return { ...obj, completedToday };
+  return {
+    ...obj,
+    bestStreak: Math.max(obj.bestStreak || 0, obj.streak || 0),
+    completedToday,
+  };
 }
 
 router.use(requireAuth);
@@ -70,6 +74,34 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+// Update habit title or frequency
+router.put('/:id', async (req, res, next) => {
+  try {
+    const habit = await Habit.findById(req.params.id);
+    if (!habit) {
+      return res.status(404).json({ message: 'Habit not found' });
+    }
+    if (habit.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : habit.title;
+    if (!title) {
+      return res.status(400).json({ message: 'Habit title is required' });
+    }
+    if (req.body.frequency && !ALLOWED_FREQUENCIES.has(req.body.frequency)) {
+      return res.status(400).json({ message: 'Invalid frequency' });
+    }
+
+    habit.title = title;
+    if (req.body.frequency) habit.frequency = req.body.frequency;
+    await habit.save();
+    return res.json(serializeHabit(habit));
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Mark habit as completed for the day
 router.put('/:id/complete', async (req, res, next) => {
   try {
@@ -96,6 +128,7 @@ router.put('/:id/complete', async (req, res, next) => {
       habit.streak += 1;
     }
 
+    habit.bestStreak = Math.max(habit.bestStreak || 0, habit.streak);
     habit.completedToday = true;
     habit.lastCompleted = now;
     await habit.save();

@@ -10,6 +10,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
 const Habits = lazy(() => import('./pages/Habits'));
 const Goals = lazy(() => import('./pages/Goals'));
+const Budgets = lazy(() => import('./pages/Budgets'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Support = lazy(() => import('./pages/Support'));
 const Admin = lazy(() => import('./pages/Admin'));
@@ -76,6 +77,7 @@ function App() {
               <Route path="/transactions" element={<Transactions />} />
               <Route path="/habits" element={<Habits />} />
               <Route path="/goals" element={<Goals />} />
+              <Route path="/budgets" element={<Budgets />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/support" element={<Support />} />
             </Route>

@@ -1,7 +1,47 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { TrendingUp, TrendingDown, Wallet, Bell, AlertCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Bell,
+  AlertCircle,
+  Sparkles,
+  AlertTriangle,
+  ArrowRight,
+} from 'lucide-react';
 import { apiRequest, getStoredUser, readSessionJson } from '../lib/api';
+
+function ScoreRing({ score }) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
+  const strokeColor = score >= 80 ? '#10b981' : score >= 60 ? '#3b82f6' : score >= 40 ? '#f59e0b' : '#ef4444';
+
+  return (
+    <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
+      <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={radius} stroke="#e2e8f0" strokeWidth="10" fill="none" />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          stroke={strokeColor}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          fill="none"
+          className="transition-all duration-700"
+        />
+      </svg>
+      <div className="absolute text-center">
+        <span className="text-2xl font-extrabold text-slate-800">{score}</span>
+        <span className="block text-[10px] font-semibold uppercase text-slate-400">/ 100</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -9,6 +49,7 @@ export default function Dashboard() {
 
   const [transactions, setTransactions] = useState(() => readSessionJson('cached_trans', []));
   const [habits, setHabits] = useState(() => readSessionJson('cached_habits', []));
+  const [healthSummary, setHealthSummary] = useState(null);
   const [error, setError] = useState('');
 
   const userId = user?.id;
@@ -23,9 +64,10 @@ export default function Dashboard() {
 
     const fetchDashboardData = async () => {
       try {
-        const [transData, habData] = await Promise.all([
+        const [transData, habData, summaryData] = await Promise.all([
           apiRequest('/api/transactions'),
           apiRequest('/api/habits'),
+          apiRequest('/api/analytics/summary'),
         ]);
 
         if (!isMounted) return;
@@ -36,6 +78,7 @@ export default function Dashboard() {
 
         setHabits(habData);
         sessionStorage.setItem('cached_habits', JSON.stringify(habData));
+        setHealthSummary(summaryData);
         setError('');
       } catch (err) {
         if (!isMounted) return;
@@ -69,9 +112,11 @@ export default function Dashboard() {
       (!h.lastCompleted || new Date(h.lastCompleted).toDateString() !== today)
   ).length;
 
+  const budgetAlerts = healthSummary?.budgetAlerts || [];
+
   return (
-    <div className="max-w-7xl mx-auto">
-      <div className="mb-8">
+    <div className="max-w-7xl mx-auto space-y-8">
+      <div>
         <h1 className="text-3xl font-bold text-slate-800">Financial Overview</h1>
         <p className="text-slate-500 mt-1">
           Welcome back, <span className="font-semibold text-emerald-600">{user?.name}</span>! Here is
@@ -94,9 +139,29 @@ export default function Dashboard() {
             </span>
           </div>
         )}
+
+        {budgetAlerts.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <AlertTriangle size={18} className="text-amber-600 shrink-0" />
+              <span>
+                Budget Alert:{' '}
+                {budgetAlerts
+                  .map((b) => `${b.category} (${b.percentUsed}%)`)
+                  .join(', ')}
+              </span>
+            </div>
+            <Link
+              to="/budgets"
+              className="text-xs font-bold text-amber-800 hover:text-amber-950 flex items-center gap-1"
+            >
+              Review Budgets <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex justify-between items-start">
             <div>
@@ -148,8 +213,68 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {healthSummary && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-center gap-6">
+              <ScoreRing score={healthSummary.score} />
+              <div>
+                <div className="flex items-center gap-2">
+                  <Sparkles size={18} className="text-emerald-500" />
+                  <h3 className="text-lg font-bold text-slate-800">Financial Health Score</h3>
+                </div>
+                <p className="text-sm text-slate-500 mt-1">
+                  Rating:{' '}
+                  <span className="font-bold text-slate-800">{healthSummary.grade}</span> • Savings
+                  Rate:{' '}
+                  <span className="font-bold text-emerald-600">
+                    {healthSummary.metrics.savingsRate}%
+                  </span>
+                </p>
+                <div className="flex flex-wrap gap-2 mt-3 text-xs font-semibold">
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Savings {healthSummary.breakdown.savingsScore}/35
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Habits {healthSummary.breakdown.habitScore}/25
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Goals {healthSummary.breakdown.goalScore}/20
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Budgets {healthSummary.breakdown.budgetScore}/20
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:max-w-md w-full bg-slate-50 border border-slate-100 rounded-xl p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Smart Insights
+              </p>
+              <ul className="space-y-1.5 text-sm text-slate-600">
+                {healthSummary.insights.map((tip) => (
+                  <li key={tip} className="flex items-start gap-2">
+                    <span className="text-emerald-500 font-bold">•</span>
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h3 className="text-lg font-bold text-slate-800 mb-4">Recent Activity</h3>
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-bold text-slate-800">Recent Activity</h3>
+          <Link
+            to="/transactions"
+            className="text-sm font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+          >
+            Manage All <ArrowRight size={15} />
+          </Link>
+        </div>
 
         {transactions.length === 0 ? (
           <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">

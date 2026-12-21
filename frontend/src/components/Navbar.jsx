@@ -4,6 +4,7 @@ import {
   Receipt,
   Activity,
   Target,
+  PiggyBank,
   PieChart,
   MessageSquare,
   LogOut,
@@ -28,6 +29,7 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
     { name: 'Transactions', path: '/transactions', icon: Receipt },
     { name: 'Habits', path: '/habits', icon: Activity },
     { name: 'Goals', path: '/goals', icon: Target },
+    { name: 'Budgets', path: '/budgets', icon: PiggyBank },
     { name: 'Analytics', path: '/analytics', icon: PieChart },
     { name: 'Support', path: '/support', icon: MessageSquare },
   ];

@@ -51,6 +51,8 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/habits', require('./routes/habits'));
 app.use('/api/goals', require('./routes/goals'));
+app.use('/api/budgets', require('./routes/budgets'));
+app.use('/api/analytics', require('./routes/analytics'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/feedback', require('./routes/feedback'));
 

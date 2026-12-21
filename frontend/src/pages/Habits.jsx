@@ -1,6 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, PlusCircle, CheckCircle, Flame, CalendarClock, Trash2, AlertCircle } from 'lucide-react';
+import {
+  Activity,
+  PlusCircle,
+  CheckCircle,
+  Flame,
+  CalendarClock,
+  Trash2,
+  Pencil,
+  Trophy,
+  X,
+  AlertCircle,
+} from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
 
 export default function Habits() {
@@ -8,6 +19,7 @@ export default function Habits() {
   const [habits, setHabits] = useState(() => readSessionJson('cached_habits', []));
   const [title, setTitle] = useState('');
   const [frequency, setFrequency] = useState('Daily');
+  const [editingHabitId, setEditingHabitId] = useState(null);
   const [error, setError] = useState('');
 
   const loadHabits = useCallback(async () => {
@@ -48,20 +60,39 @@ export default function Habits() {
     };
   }, [navigate]);
 
+  const resetForm = () => {
+    setTitle('');
+    setFrequency('Daily');
+    setEditingHabitId(null);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      await apiRequest('/api/habits', {
-        method: 'POST',
-        body: { title, frequency },
-      });
-      setTitle('');
-      setFrequency('Daily');
+      if (editingHabitId) {
+        await apiRequest(`/api/habits/${editingHabitId}`, {
+          method: 'PUT',
+          body: { title, frequency },
+        });
+      } else {
+        await apiRequest('/api/habits', {
+          method: 'POST',
+          body: { title, frequency },
+        });
+      }
+      resetForm();
       await loadHabits();
     } catch (err) {
       setError(err.message);
     }
+  };
+
+  const handleStartEdit = (habit) => {
+    setEditingHabitId(habit._id);
+    setTitle(habit.title);
+    setFrequency(habit.frequency || 'Daily');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleComplete = async (habitId) => {
@@ -79,6 +110,7 @@ export default function Habits() {
     setError('');
     try {
       await apiRequest(`/api/habits/${habitId}`, { method: 'DELETE' });
+      if (editingHabitId === habitId) resetForm();
       await loadHabits();
     } catch (err) {
       setError(err.message);
@@ -100,10 +132,25 @@ export default function Habits() {
       )}
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            {editingHabitId ? 'Edit Habit' : 'New Habit'}
+          </h2>
+          {editingHabitId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
+            >
+              <X size={14} /> Cancel Edit
+            </button>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-4 items-end">
           <div className="flex-1 w-full">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
-              New Habit
+              Habit Title
             </label>
             <input
               type="text"
@@ -132,7 +179,7 @@ export default function Habits() {
             type="submit"
             className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
-            <PlusCircle size={20} /> Create Habit
+            <PlusCircle size={20} /> {editingHabitId ? 'Update Habit' : 'Create Habit'}
           </button>
         </form>
       </div>
@@ -147,6 +194,8 @@ export default function Habits() {
           const isCompletedToday =
             habit.lastCompleted &&
             new Date(habit.lastCompleted).toDateString() === new Date().toDateString();
+          const bestStreak = Math.max(habit.bestStreak || 0, habit.streak || 0);
+
           return (
             <div
               key={habit._id}
@@ -157,23 +206,36 @@ export default function Habits() {
                   <div className="bg-blue-100 text-blue-600 p-3 rounded-xl">
                     <Activity size={24} />
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1 bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm font-bold">
                       <Flame size={16} /> {habit.streak || 0} Streak
                     </div>
                     <button
                       type="button"
+                      onClick={() => handleStartEdit(habit)}
+                      aria-label={`Edit ${habit.title}`}
+                      className="p-1 text-slate-400 hover:text-blue-600 transition-colors"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleDelete(habit._id)}
                       aria-label={`Delete ${habit.title}`}
-                      className="text-slate-400 hover:text-red-500 transition-colors"
+                      className="p-1 text-slate-400 hover:text-red-500 transition-colors"
                     >
-                      <Trash2 size={18} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
                 <h3 className="text-xl font-bold text-slate-800 mb-1">{habit.title}</h3>
-                <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                  <CalendarClock size={14} /> {habit.frequency || 'Daily'}
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  <span className="flex items-center gap-1">
+                    <CalendarClock size={14} /> {habit.frequency || 'Daily'}
+                  </span>
+                  <span className="flex items-center gap-1 text-amber-600">
+                    <Trophy size={13} /> Best: {bestStreak}
+                  </span>
                 </div>
               </div>
               <button
