@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, Sparkles, User, AlertCircle, RotateCcw, MessageCircleQuestion } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, readSessionJson } from '../lib/api';
 
 const CURATED_QUESTIONS = [
   {
@@ -83,12 +83,39 @@ function renderFormattedText(text) {
 
 export default function AICoach() {
   const navigate = useNavigate();
-  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
+  const [messages, setMessages] = useState(() => {
+    const cached = readSessionJson('cached_coach_chat', []);
+    return cached.length > 0 ? [INITIAL_MESSAGE, ...cached] : [INITIAL_MESSAGE];
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [provider, setProvider] = useState('');
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    apiRequest('/api/ai/history')
+      .then((data) => {
+        if (!isMounted) return;
+        const saved = Array.isArray(data.messages) ? data.messages : [];
+        sessionStorage.setItem('cached_coach_chat', JSON.stringify(saved));
+        setMessages(saved.length > 0 ? [INITIAL_MESSAGE, ...saved] : [INITIAL_MESSAGE]);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        if (err.status === 401) {
+          navigate('/auth', { replace: true });
+          return;
+        }
+        setError(err.message);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -115,7 +142,9 @@ export default function AICoach() {
 
       setProvider(data.provider || 'finforge-engine');
       if (data.contextUsed) setSnapshot(data.contextUsed);
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
+      const updated = [...nextMessages, { role: 'assistant', content: data.reply }];
+      setMessages(updated);
+      sessionStorage.setItem('cached_coach_chat', JSON.stringify(updated.slice(1)));
     } catch (err) {
       if (err.status === 401) {
         navigate('/auth', { replace: true });
@@ -127,9 +156,15 @@ export default function AICoach() {
     }
   };
 
-  const handleReset = () => {
-    setMessages([INITIAL_MESSAGE]);
+  const handleReset = async () => {
     setError('');
+    try {
+      await apiRequest('/api/ai/history', { method: 'DELETE' });
+      sessionStorage.removeItem('cached_coach_chat');
+      setMessages([INITIAL_MESSAGE]);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   return (

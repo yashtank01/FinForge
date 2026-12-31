@@ -4,6 +4,7 @@ const Transaction = require('../models/Transaction');
 const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
 const Budget = require('../models/Budget');
+const CoachChat = require('../models/CoachChat');
 const { requireAuth } = require('../middleware/auth');
 const { calculateFinancialHealth } = require('../utils/healthScore');
 const {
@@ -128,22 +129,67 @@ router.post('/budget-plan', async (req, res, next) => {
   }
 });
 
+// Fetch saved AI Coach chat history for the authenticated user
+router.get('/history', async (req, res, next) => {
+  try {
+    const chat = await CoachChat.findOne({ userId: req.user.id }).lean();
+    return res.json({ messages: chat?.messages || [] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Clear saved AI Coach chat history for the authenticated user
+router.delete('/history', async (req, res, next) => {
+  try {
+    await CoachChat.findOneAndUpdate(
+      { userId: req.user.id },
+      { $set: { messages: [] } },
+      { upsert: true }
+    );
+    return res.json({ message: 'Chat history cleared' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Context-aware AI Financial Coach chat
 router.post('/coach', async (req, res, next) => {
   try {
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
-    const history = Array.isArray(req.body.history) ? req.body.history : [];
+    const clientHistory = Array.isArray(req.body.history) ? req.body.history : null;
 
     if (!message) {
       return res.status(400).json({ message: 'Please enter a question for the AI Coach' });
     }
 
-    const financialContext = await buildUserFinancialContext(req.user.id);
+    const [financialContext, existingChat] = await Promise.all([
+      buildUserFinancialContext(req.user.id),
+      CoachChat.findOne({ userId: req.user.id }).lean(),
+    ]);
+
+    const history = clientHistory || existingChat?.messages || [];
     const result = await chatWithFinancialCoach({
       message,
       history,
       financialContext,
     });
+
+    await CoachChat.findOneAndUpdate(
+      { userId: req.user.id },
+      {
+        $push: {
+          messages: {
+            $each: [
+              { role: 'user', content: message, createdAt: new Date() },
+              { role: 'assistant', content: result.reply, createdAt: new Date() },
+            ],
+            $slice: -50,
+          },
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
 
     return res.json({
       ...result,

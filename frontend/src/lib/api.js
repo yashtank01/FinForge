@@ -9,7 +9,7 @@ const defaultBaseUrl = isLocalHost
 const rawBaseUrl = import.meta.env.VITE_API_URL || defaultBaseUrl;
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 
-const CACHE_KEYS = ['cached_trans', 'cached_habits', 'cached_goals'];
+const CACHE_KEYS = ['cached_trans', 'cached_habits', 'cached_goals', 'cached_coach_chat'];
 
 /**
  * Removes user auth credentials and cached user data from sessionStorage.
