@@ -1,5 +1,10 @@
 /**
- * Computes a 0-100 Financial Health Score and actionable insights from user data.
+ * Computes a 0-100 Financial Health Score across 5 weighted pillars:
+ * - Savings Rate (30 pts): cash retained after expenses
+ * - Investment Ratio (20 pts): income allocated to wealth-building assets
+ * - Budget Discipline (20 pts): staying within monthly spending caps
+ * - Goal Progress (15 pts): average completion across savings goals
+ * - Habit Consistency (15 pts): real completed habit streaks (no free baseline)
  */
 function calculateFinancialHealth({ transactions = [], habits = [], goals = [], budgets = [] }) {
   const hasData =
@@ -15,7 +20,11 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
     .filter((t) => t.type === 'investment')
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
+  // Accounting identity: investments convert liquid cash into invested assets.
+  const cashBalance = income - expenses - investments;
+  const netWorth = cashBalance + investments; // equals income - expenses
   const savingsRate = income > 0 ? ((income - expenses) / income) * 100 : 0;
+  const investmentRate = income > 0 ? (investments / income) * 100 : 0;
 
   if (!hasData) {
     return {
@@ -26,14 +35,17 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
         income: 0,
         expenses: 0,
         investments: 0,
+        cashBalance: 0,
         netWorth: 0,
         savingsRate: 0,
+        investmentRate: 0,
       },
       breakdown: {
         savingsScore: 0,
-        habitScore: 0,
-        goalScore: 0,
+        investmentScore: 0,
         budgetScore: 0,
+        goalScore: 0,
+        habitScore: 0,
       },
       insights: [
         'Log your first transaction, set a monthly budget, or create a goal to unlock your Financial Health Score.',
@@ -41,20 +53,34 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
     };
   }
 
-  // Savings Rate (up to 35 points; 30%+ savings rate earns full points)
+  // 1. Savings Rate (up to 30 pts; >= 30% savings rate earns full points)
   const savingsScore =
-    income > 0 ? Math.max(0, Math.min(35, Math.round((savingsRate / 30) * 35))) : 0;
+    income > 0 ? Math.max(0, Math.min(30, Math.round((savingsRate / 30) * 30))) : 0;
 
-  // Habit Consistency (up to 25 points)
-  const activeHabits = habits.length;
-  const avgStreak =
-    activeHabits > 0
-      ? habits.reduce((sum, h) => sum + Number(h.streak || 0), 0) / activeHabits
-      : 0;
-  const habitScore =
-    activeHabits > 0 ? Math.min(25, Math.round(10 + Math.min(avgStreak, 7) * (15 / 7))) : 0;
+  // 2. Investment Allocation (up to 20 pts; >= 20% of income invested earns full points)
+  let investmentScore = 0;
+  if (income > 0) {
+    investmentScore = Math.max(0, Math.min(20, Math.round((investmentRate / 20) * 20)));
+  } else if (investments > 0) {
+    investmentScore = 10;
+  }
 
-  // Goal Progress (up to 20 points)
+  // 3. Budget Discipline (up to 20 pts; smooth scale with gradual penalty above 100%)
+  let budgetScore = 0;
+  if (budgets.length > 0) {
+    const totalBudgetPoints = budgets.reduce((sum, b) => {
+      const limit = Number(b.limit || 0);
+      const spent = Number(b.spent || 0);
+      if (limit <= 0) return sum;
+      const pct = (spent / limit) * 100;
+      if (pct <= 80) return sum + 20;
+      if (pct <= 100) return sum + 15;
+      return sum + Math.max(0, Math.round(15 - (pct - 100) * 0.5));
+    }, 0);
+    budgetScore = Math.round(totalBudgetPoints / budgets.length);
+  }
+
+  // 4. Goal Progress (up to 15 pts)
   const avgGoalProgress =
     goals.length > 0
       ? goals.reduce((sum, g) => {
@@ -63,16 +89,27 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
           return sum + (target > 0 ? Math.min(1, current / target) : 0);
         }, 0) / goals.length
       : 0;
-  const goalScore = goals.length > 0 ? Math.round(avgGoalProgress * 20) : 0;
+  const goalScore = goals.length > 0 ? Math.round(avgGoalProgress * 15) : 0;
 
-  // Budget Discipline (up to 20 points, earned only when budgets are actively tracked)
-  let budgetScore = 0;
-  if (budgets.length > 0) {
-    const withinBudget = budgets.filter((b) => Number(b.spent || 0) <= Number(b.limit || 0)).length;
-    budgetScore = Math.round((withinBudget / budgets.length) * 20);
+  // 5. Habit Consistency (up to 15 pts; earned only from real completed streaks)
+  const avgStreak =
+    habits.length > 0
+      ? habits.reduce((sum, h) => sum + Number(h.streak || 0), 0) / habits.length
+      : 0;
+  const habitScore =
+    habits.length > 0 && avgStreak > 0
+      ? Math.max(1, Math.min(15, Math.round((Math.min(avgStreak, 7) / 7) * 15)))
+      : 0;
+
+  let score = Math.max(
+    0,
+    Math.min(100, savingsScore + investmentScore + budgetScore + goalScore + habitScore)
+  );
+
+  // Solvency guard: negative net worth or deficit spending without income cannot score above "Needs Attention"
+  if (netWorth < 0 || (income === 0 && expenses > 0)) {
+    score = Math.min(score, 39);
   }
-
-  const score = Math.max(0, Math.min(100, savingsScore + habitScore + goalScore + budgetScore));
 
   let grade = 'Needs Attention';
   if (score >= 80) grade = 'Excellent';
@@ -80,32 +117,44 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
   else if (score >= 40) grade = 'Fair';
 
   const insights = [];
-  if (income === 0 && expenses === 0) {
-    insights.push('Log your income and expenses to calculate your savings rate.');
+  if (netWorth < 0) {
+    insights.push(
+      `Expenses exceed income by ₹${Math.abs(netWorth).toLocaleString()}. Focus on positive cash flow before expanding discretionary spending.`
+    );
+  } else if (income === 0 && expenses === 0) {
+    insights.push('Log your income and expenses to calculate your savings and investment ratios.');
   } else if (savingsRate < 20) {
     insights.push(
-      `Your current savings rate is ${savingsRate.toFixed(1)}%. Aim for at least 20% to accelerate wealth growth.`
+      `Your savings rate is ${savingsRate.toFixed(1)}%. Aim for 20–30% to maximize your Financial Health Score.`
     );
   } else {
     insights.push(
-      `Great savings discipline! You are retaining ${savingsRate.toFixed(1)}% of your income.`
+      `Strong cash retention! You are saving ${savingsRate.toFixed(1)}% of your income.`
+    );
+  }
+
+  if (income > 0 && investmentRate < 15) {
+    insights.push(
+      `You are investing ${investmentRate.toFixed(1)}% of income. Target 15–20% in SIPs or long-term assets to earn full investment points.`
     );
   }
 
   const exceededBudgets = budgets.filter((b) => b.spent > b.limit);
   if (exceededBudgets.length > 0) {
     insights.push(
-      `Over budget in ${exceededBudgets.map((b) => b.category).join(', ')}. Review recent category spending.`
+      `Monthly spending exceeded your budget cap (${exceededBudgets
+        .map((b) => `${b.category}: ₹${b.spent.toLocaleString()}/₹${b.limit.toLocaleString()}`)
+        .join(', ')}).`
     );
   } else if (budgets.length === 0) {
-    insights.push('Set monthly category budgets to earn up to 20 budget discipline points.');
+    insights.push('Set a monthly spending limit in Budgets to earn up to 20 budget discipline points.');
   }
 
   if (habits.length === 0) {
-    insights.push('Create a daily saving or expense-logging habit to earn up to 25 habit points.');
+    insights.push('Build a daily saving or tracking habit streak to earn up to 15 habit points.');
   }
   if (goals.length === 0) {
-    insights.push('Add a savings goal with a target deadline to earn up to 20 goal points.');
+    insights.push('Create a funded savings goal to earn up to 15 goal progress points.');
   }
 
   return {
@@ -116,14 +165,17 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
       income,
       expenses,
       investments,
-      netWorth: income - expenses,
+      cashBalance,
+      netWorth,
       savingsRate: Number(savingsRate.toFixed(1)),
+      investmentRate: Number(investmentRate.toFixed(1)),
     },
     breakdown: {
       savingsScore,
-      habitScore,
-      goalScore,
+      investmentScore,
       budgetScore,
+      goalScore,
+      habitScore,
     },
     insights: insights.slice(0, 4),
   };

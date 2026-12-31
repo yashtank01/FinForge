@@ -6,17 +6,17 @@ FinForge is a full-stack MERN personal finance application built with JWT authen
 
 ## Key Features
 
-- **AI Financial Copilot (`/ai-coach`, `/transactions`, `/budgets`)**
-  - **AI Financial Coach**: Multi-turn chat grounded in live MongoDB balances, top spending categories, active budgets, goals, and Health Score.
-  - **AI Quick-Fill Transaction Parser**: Convert natural-language entries like `"Spent ₹450 on Uber yesterday"` into structured transaction fields with 1 click.
-  - **AI Budget Planner**: Analyze historical category spending and income to generate and apply monthly category caps automatically.
-- **Monthly Budgets & Overspend Alerts (`/budgets`)**
-  - Per-category monthly spending caps (`YYYY-MM`) computed against live expense totals using UTC-normalized MongoDB `$match` and `$group` aggregation pipelines.
+- **AI Financial Copilot (`/ai-coach`, `/budgets`)**
+  - **Guided AI Financial Coach**: Click-to-ask financial insights grounded in live MongoDB balances, top spending categories, active budgets, goals, and Health Score.
+  - **AI Budget Suggestion**: Analyze historical spending and income to recommend an overall monthly spending cap.
+- **Monthly Budget & Overspend Alerts (`/budgets`)**
+  - Overall monthly spending limits (`YYYY-MM`) computed against live expense totals using UTC-normalized MongoDB `$match` and `$group` aggregation pipelines, with a Top Expenses breakdown by transaction title.
   - Real-time utilization bars (`On Track`, `Near Limit >= 80%`, `Over Budget >= 100%`) and Dashboard alert banners.
-- **Financial Health Score & Smart Insights (`/dashboard`)**
-  - Server-side scoring engine (`0–100`) evaluating Savings Rate (`35`), Habit Consistency (`25`), Goal Progress (`20`), and Budget Adherence (`20`).
-- **Full-Featured Transaction Ledger (`/transactions`)**
-  - Create, edit, and delete income, expense, and investment records with custom dates, multi-criteria filtering, filtered net cash flow, and **CSV export**.
+- **5-Pillar Financial Health Score & Net Worth Accounting (`/dashboard`)**
+  - Server-side scoring engine (`0–100`) across Savings Rate (`30`), Investment Ratio (`20`), Budget Discipline (`20`), Goal Progress (`15`), and Habit Consistency (`15`), with a solvency guard capping negative cash-flow accounts at `Needs Attention`.
+  - Accounting identity: `Liquid Cash = Income - Expenses - Investments` and `Net Worth = Liquid Cash + Invested Assets`.
+- **Streamlined Transaction Ledger (`/transactions`)**
+  - Create, edit, and delete income, expense, and investment records with automatic category inference from title/type, custom dates, filtering, filtered net cash flow, and **CSV export**.
 - **Wealth Analytics, Goals & Habits (`/analytics`, `/goals`, `/habits`)**
   - Interactive `Recharts` visualizations (Net Worth Trajectory, Expense Breakdown by Category, Monthly Cash Flow).
   - Savings goals with deadlines, editing, and quick-deposit presets; daily/weekly/monthly habits with missed-day validation and `bestStreak` tracking.

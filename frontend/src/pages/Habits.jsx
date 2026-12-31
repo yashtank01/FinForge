@@ -14,6 +14,44 @@ import {
 } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
 
+function isSameCalendarDay(a, b) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function getWeekStart(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = d.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diffToMonday);
+  return d;
+}
+
+function isCompletedForFrequency(habit) {
+  if (!habit.lastCompleted) return false;
+  const last = new Date(habit.lastCompleted);
+  if (Number.isNaN(last.getTime())) return false;
+  const now = new Date();
+  const frequency = habit.frequency || 'Daily';
+
+  if (frequency === 'Weekly') {
+    return isSameCalendarDay(getWeekStart(last), getWeekStart(now));
+  }
+  if (frequency === 'Monthly') {
+    return last.getFullYear() === now.getFullYear() && last.getMonth() === now.getMonth();
+  }
+  return isSameCalendarDay(last, now);
+}
+
+function getCompletedLabel(frequency = 'Daily') {
+  if (frequency === 'Weekly') return 'Completed This Week!';
+  if (frequency === 'Monthly') return 'Completed This Month!';
+  return 'Completed Today!';
+}
+
 export default function Habits() {
   const navigate = useNavigate();
   const [habits, setHabits] = useState(() => readSessionJson('cached_habits', []));
@@ -191,9 +229,8 @@ export default function Habits() {
           </p>
         )}
         {habits.map((habit) => {
-          const isCompletedToday =
-            habit.lastCompleted &&
-            new Date(habit.lastCompleted).toDateString() === new Date().toDateString();
+          const frequency = habit.frequency || 'Daily';
+          const isCompletedPeriod = isCompletedForFrequency(habit);
           const bestStreak = Math.max(habit.bestStreak || 0, habit.streak || 0);
 
           return (
@@ -231,7 +268,7 @@ export default function Habits() {
                 <h3 className="text-xl font-bold text-slate-800 mb-1">{habit.title}</h3>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                   <span className="flex items-center gap-1">
-                    <CalendarClock size={14} /> {habit.frequency || 'Daily'}
+                    <CalendarClock size={14} /> {frequency}
                   </span>
                   <span className="flex items-center gap-1 text-amber-600">
                     <Trophy size={13} /> Best: {bestStreak}
@@ -241,15 +278,15 @@ export default function Habits() {
               <button
                 type="button"
                 onClick={() => handleComplete(habit._id)}
-                disabled={isCompletedToday}
+                disabled={isCompletedPeriod}
                 className={`mt-6 w-full font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-all duration-300 ${
-                  isCompletedToday
+                  isCompletedPeriod
                     ? 'bg-emerald-500 text-white cursor-not-allowed shadow-md shadow-emerald-500/30'
                     : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 border border-slate-200'
                 }`}
               >
                 <CheckCircle size={18} />{' '}
-                {isCompletedToday ? 'Completed Today!' : 'Mark Complete'}
+                {isCompletedPeriod ? getCompletedLabel(frequency) : 'Mark Complete'}
               </button>
             </div>
           );

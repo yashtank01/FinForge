@@ -1,6 +1,7 @@
 const express = require('express');
 const Transaction = require('../models/Transaction');
 const { requireAuth } = require('../middleware/auth');
+const { inferCategory } = require('../utils/categorize');
 
 const router = express.Router();
 
@@ -10,7 +11,7 @@ function validateTransactionPayload(body) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const amount = Number(body.amount);
   const type = typeof body.type === 'string' ? body.type.trim().toLowerCase() : '';
-  const category = typeof body.category === 'string' ? body.category.trim() : 'General';
+  const explicitCategory = typeof body.category === 'string' ? body.category.trim() : '';
   const parsedDate = body.date ? new Date(body.date) : new Date();
 
   if (!title) return { error: 'Transaction title is required' };
@@ -25,7 +26,7 @@ function validateTransactionPayload(body) {
       title,
       amount,
       type,
-      category: category || 'General',
+      category: explicitCategory || inferCategory(title, type),
       date: parsedDate,
     },
   };
@@ -112,7 +113,7 @@ router.put('/:id', async (req, res, next) => {
       title: req.body.title ?? transaction.title,
       amount: req.body.amount ?? transaction.amount,
       type: req.body.type ?? transaction.type,
-      category: req.body.category ?? transaction.category,
+      category: req.body.category,
       date: req.body.date ?? transaction.date,
     });
     if (error) return res.status(400).json({ message: error });

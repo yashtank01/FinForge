@@ -10,22 +10,8 @@ import {
   Search,
   X,
   AlertCircle,
-  Sparkles,
 } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
-
-const CATEGORIES = [
-  'General',
-  'Salary',
-  'Housing',
-  'Food',
-  'Transport',
-  'Investment',
-  'Entertainment',
-  'Utilities',
-  'Shopping',
-  'Healthcare',
-];
 
 function getTodayDateString() {
   const now = new Date();
@@ -56,17 +42,13 @@ export default function Transactions() {
   const [form, setForm] = useState({
     title: '',
     amount: '',
-    category: 'General',
     type: 'expense',
     date: getTodayDateString(),
   });
   const [editingId, setEditingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
   const [monthFilter, setMonthFilter] = useState('');
-  const [aiInput, setAiInput] = useState('');
-  const [isParsingAi, setIsParsingAi] = useState(false);
   const [error, setError] = useState('');
 
   const loadTransactions = useCallback(async () => {
@@ -113,39 +95,10 @@ export default function Transactions() {
     setForm({
       title: '',
       amount: '',
-      category: 'General',
       type: 'expense',
       date: getTodayDateString(),
     });
     setEditingId(null);
-  };
-
-  const handleAiParse = async (e) => {
-    e.preventDefault();
-    const trimmed = aiInput.trim();
-    if (!trimmed) return;
-    setError('');
-    setIsParsingAi(true);
-    try {
-      const data = await apiRequest('/api/ai/parse-transaction', {
-        method: 'POST',
-        body: { text: trimmed },
-      });
-      if (data.parsed) {
-        setForm({
-          title: data.parsed.title || '',
-          amount: data.parsed.amount ? String(data.parsed.amount) : '',
-          category: data.parsed.category || 'General',
-          type: data.parsed.type || 'expense',
-          date: data.parsed.date || getTodayDateString(),
-        });
-        setAiInput('');
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsParsingAi(false);
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -176,7 +129,6 @@ export default function Transactions() {
     setForm({
       title: t.title,
       amount: String(t.amount),
-      category: t.category || 'General',
       type: t.type,
       date: toInputDate(t.date),
     });
@@ -199,29 +151,23 @@ export default function Transactions() {
     const q = searchTerm.trim().toLowerCase();
     return transactions.filter((t) => {
       if (typeFilter !== 'all' && t.type !== typeFilter) return false;
-      if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
       if (monthFilter) {
         const dt = new Date(t.date);
         const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
         if (ym !== monthFilter) return false;
       }
-      if (
-        q &&
-        !t.title.toLowerCase().includes(q) &&
-        !(t.category || '').toLowerCase().includes(q)
-      ) {
+      if (q && !t.title.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [transactions, searchTerm, typeFilter, categoryFilter, monthFilter]);
+  }, [transactions, searchTerm, typeFilter, monthFilter]);
 
   const handleExportCsv = () => {
-    const headers = ['Date', 'Title', 'Category', 'Type', 'Amount'];
+    const headers = ['Date', 'Title', 'Type', 'Amount'];
     const rows = filteredTransactions.map((t) => [
       toInputDate(t.date),
       t.title,
-      t.category,
       t.type,
       t.amount,
     ]);
@@ -270,28 +216,6 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-sm">
-        <form onSubmit={handleAiParse} className="flex flex-col sm:flex-row gap-3 items-center">
-          <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm shrink-0">
-            <Sparkles size={18} /> AI Quick-Fill:
-          </div>
-          <input
-            type="text"
-            value={aiInput}
-            onChange={(e) => setAiInput(e.target.value)}
-            placeholder='Try "Spent 450 on Uber yesterday" or "Received 50000 freelance salary"'
-            className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-4 text-sm text-white placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-emerald-400"
-          />
-          <button
-            type="submit"
-            disabled={isParsingAi || !aiInput.trim()}
-            className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-xl text-sm shrink-0 transition-colors disabled:opacity-50"
-          >
-            {isParsingAi ? 'Parsing...' : 'Parse'}
-          </button>
-        </form>
-      </div>
-
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
@@ -308,7 +232,7 @@ export default function Transactions() {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-7 gap-4 items-end">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
           <div className="md:col-span-2">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
               Title
@@ -319,7 +243,7 @@ export default function Transactions() {
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 focus:ring-1 focus:ring-emerald-500 outline-none"
-              placeholder="e.g. Salary, Groceries"
+              placeholder="e.g. Salary, Groceries, Rent"
             />
           </div>
           <div>
@@ -336,22 +260,6 @@ export default function Transactions() {
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 focus:ring-1 focus:ring-emerald-500 outline-none"
               placeholder="5000"
             />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
-              Category
-            </label>
-            <select
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 focus:ring-1 focus:ring-emerald-500 outline-none"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
@@ -406,7 +314,7 @@ export default function Transactions() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="relative">
               <Search size={16} className="absolute left-3 top-3 text-slate-400" />
               <input
@@ -426,18 +334,6 @@ export default function Transactions() {
               <option value="income">Income</option>
               <option value="expense">Expense</option>
               <option value="investment">Investment</option>
-            </select>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-sm outline-none focus:ring-1 focus:ring-emerald-500"
-            >
-              <option value="all">All Categories</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
             </select>
             <input
               type="month"
@@ -476,8 +372,8 @@ export default function Transactions() {
                 </div>
                 <div className="min-w-0">
                   <h4 className="font-semibold text-slate-800 truncate">{t.title}</h4>
-                  <p className="text-xs text-slate-500">
-                    {t.category} • {new Date(t.date).toLocaleDateString()}
+                  <p className="text-xs text-slate-500 capitalize">
+                    {t.type} • {new Date(t.date).toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -491,7 +387,8 @@ export default function Transactions() {
                         : 'text-red-500'
                   }`}
                 >
-                  {t.type === 'income' ? '+' : '-'}₹{t.amount.toLocaleString()}
+                  {t.type === 'income' ? '+' : t.type === 'investment' ? '↗ ' : '-'}₹
+                  {t.amount.toLocaleString()}
                 </span>
                 <button
                   type="button"

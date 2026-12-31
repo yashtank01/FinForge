@@ -1,29 +1,6 @@
-const ALLOWED_CATEGORIES = [
-  'General',
-  'Salary',
-  'Housing',
-  'Food',
-  'Transport',
-  'Investment',
-  'Entertainment',
-  'Utilities',
-  'Shopping',
-  'Healthcare',
-];
+const { ALLOWED_CATEGORIES, CATEGORY_KEYWORDS } = require('../utils/categorize');
 
 const ALLOWED_TYPES = new Set(['income', 'expense', 'investment']);
-
-const CATEGORY_KEYWORDS = {
-  Salary: ['salary', 'payroll', 'stipend', 'freelance', 'bonus', 'paycheck', 'wage', 'dividend'],
-  Food: ['food', 'lunch', 'dinner', 'breakfast', 'coffee', 'cafe', 'restaurant', 'swiggy', 'zomato', 'grocery', 'groceries', 'snack', 'pizza', 'burger', 'tea'],
-  Transport: ['uber', 'ola', 'rapido', 'cab', 'taxi', 'metro', 'bus', 'train', 'flight', 'fuel', 'petrol', 'diesel', 'parking', 'toll', 'auto'],
-  Housing: ['rent', 'mortgage', 'lease', 'maintenance', 'society', 'repair', 'furniture'],
-  Utilities: ['electricity', 'water', 'gas', 'wifi', 'internet', 'broadband', 'mobile', 'recharge', 'bill', 'phone'],
-  Entertainment: ['netflix', 'spotify', 'prime', 'hotstar', 'movie', 'cinema', 'game', 'concert', 'subscription', 'youtube'],
-  Shopping: ['amazon', 'flipkart', 'myntra', 'shopping', 'clothes', 'shoes', 'mall', 'electronics', 'laptop', 'phone'],
-  Healthcare: ['doctor', 'hospital', 'pharmacy', 'medicine', 'medical', 'clinic', 'dentist', 'lab', 'health', 'gym'],
-  Investment: ['invest', 'sip', 'mutual fund', 'stock', 'stocks', 'etf', 'fd', 'nps', 'ppf', 'gold', 'crypto', 'nifty', 'zerodha', 'groww'],
-};
 
 function formatIsoDate(date) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(
@@ -67,9 +44,15 @@ async function callConfiguredLlm({ systemPrompt, messages, jsonMode = false }) {
         }
       );
 
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(`Gemini API returned status ${res.status}; falling back to finforge-engine.`);
+        return null;
+      }
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parts = data?.candidates?.[0]?.content?.parts;
+      const text = Array.isArray(parts)
+        ? parts.map((p) => p?.text || '').join('').trim()
+        : '';
       if (text) return { text, provider: 'gemini' };
       return null;
     }
@@ -204,51 +187,25 @@ Return ONLY a JSON object with keys: title (string), amount (positive number), t
 }
 
 function deterministicBudgetPlan({ monthlyIncome, categoryTotals }) {
-  const entries = Object.entries(categoryTotals).filter(([cat]) => cat !== 'Salary' && cat !== 'Investment');
-  const recommendations = [];
-
-  if (entries.length > 0) {
-    for (const [category, totalSpend] of entries) {
-      // Recommend a sensible cap slightly trimmed (5% savings target) rounded to nearest 500
-      const rawCap = Math.max(1000, Math.round((totalSpend * 0.95) / 500) * 500);
-      recommendations.push({
-        category,
-        suggestedLimit: rawCap,
-        currentSpend: totalSpend,
-        reason: `Based on ₹${totalSpend.toLocaleString()} logged spend with a 5% optimization target.`,
-      });
-    }
-  } else {
-    const baseIncome = monthlyIncome > 0 ? monthlyIncome : 40000;
-    const defaults = [
-      ['Housing', 0.3],
-      ['Food', 0.15],
-      ['Utilities', 0.08],
-      ['Transport', 0.08],
-      ['Entertainment', 0.07],
-    ];
-    for (const [category, ratio] of defaults) {
-      const suggestedLimit = Math.max(1000, Math.round((baseIncome * ratio) / 500) * 500);
-      recommendations.push({
-        category,
-        suggestedLimit,
-        currentSpend: 0,
-        reason: `Recommended ${Math.round(ratio * 100)}% allocation from a ₹${baseIncome.toLocaleString()} monthly baseline.`,
-      });
-    }
-  }
+  const totalSpend = Object.values(categoryTotals).reduce((sum, val) => sum + Number(val || 0), 0);
+  const baseIncome = monthlyIncome > 0 ? monthlyIncome : 40000;
+  const suggestedLimit =
+    totalSpend > 0
+      ? Math.max(1000, Math.round((totalSpend * 0.92) / 500) * 500)
+      : Math.max(1000, Math.round((baseIncome * 0.8) / 500) * 500);
 
   return {
-    recommendations,
+    suggestedLimit,
+    currentSpend: totalSpend,
     summary:
-      entries.length > 0
-        ? 'Generated category limits from your expense history with a 5% optimization cushion.'
-        : 'Generated a balanced 50/30/20 starter budget plan tailored to your income baseline.',
+      totalSpend > 0
+        ? `Recommended monthly cap of ₹${suggestedLimit.toLocaleString()} (8% savings trim from your ₹${totalSpend.toLocaleString()} spend).`
+        : `Recommended monthly cap of ₹${suggestedLimit.toLocaleString()} (80% of your ₹${baseIncome.toLocaleString()} baseline, reserving 20% for savings).`,
   };
 }
 
 /**
- * Generates recommended monthly category budgets from transaction history.
+ * Generates a recommended overall monthly spending limit from transaction history.
  */
 async function generateBudgetPlan({ monthlyIncome, categoryTotals }) {
   const fallback = deterministicBudgetPlan({ monthlyIncome, categoryTotals });
@@ -256,15 +213,13 @@ async function generateBudgetPlan({ monthlyIncome, categoryTotals }) {
   const llm = await callConfiguredLlm({
     systemPrompt: `You are FinForge AI Budget Planner. Return ONLY JSON with:
 {
-  "summary": "1 concise sentence",
-  "recommendations": [{ "category": "<one of Food, Housing, Transport, Entertainment, Utilities, Shopping, Healthcare, General>", "suggestedLimit": <positive integer in INR>, "reason": "<short reason>" }]
+  "suggestedLimit": <positive integer in INR>,
+  "summary": "<1 concise sentence explaining the monthly spending cap>"
 }`,
     messages: [
       {
         role: 'user',
-        content: `Monthly income: ₹${monthlyIncome}. Recent expense totals by category: ${JSON.stringify(
-          categoryTotals
-        )}. Suggest practical monthly budget caps for up to 6 categories.`,
+        content: `Monthly income: ₹${monthlyIncome}. Total logged expenses: ₹${fallback.currentSpend}. Suggest one practical overall monthly spending cap in INR.`,
       },
     ],
     jsonMode: true,
@@ -273,28 +228,14 @@ async function generateBudgetPlan({ monthlyIncome, categoryTotals }) {
   if (llm?.text) {
     try {
       const data = JSON.parse(llm.text);
-      if (Array.isArray(data.recommendations) && data.recommendations.length > 0) {
-        const clean = data.recommendations
-          .filter(
-            (r) =>
-              ALLOWED_CATEGORIES.includes(r.category) &&
-              Number.isFinite(Number(r.suggestedLimit)) &&
-              Number(r.suggestedLimit) > 0
-          )
-          .map((r) => ({
-            category: r.category,
-            suggestedLimit: Math.round(Number(r.suggestedLimit)),
-            currentSpend: categoryTotals[r.category] || 0,
-            reason: typeof r.reason === 'string' ? r.reason : 'AI-recommended monthly cap.',
-          }));
-
-        if (clean.length > 0) {
-          return {
-            recommendations: clean,
-            summary: typeof data.summary === 'string' ? data.summary : fallback.summary,
-            provider: llm.provider,
-          };
-        }
+      const suggestedLimit = Math.round(Number(data.suggestedLimit));
+      if (Number.isFinite(suggestedLimit) && suggestedLimit > 0) {
+        return {
+          suggestedLimit,
+          currentSpend: fallback.currentSpend,
+          summary: typeof data.summary === 'string' ? data.summary : fallback.summary,
+          provider: llm.provider,
+        };
       }
     } catch {
       // Fallback below
@@ -384,20 +325,25 @@ function deterministicCoachReply({ message, financialContext }) {
   // 3. Score / rating explanation
   if (/\b(score|health|rating|points|grade|improve)\b/i.test(lower)) {
     const gaps = [];
-    if ((breakdown.savingsScore || 0) < 25) gaps.push('Boost your savings rate toward 20–30% (+up to 35 pts)');
-    if ((breakdown.budgetScore || 0) < 15) gaps.push('Set & stay within monthly category budgets (+up to 20 pts)');
-    if ((breakdown.goalScore || 0) < 15) gaps.push('Create and fund a savings goal (+up to 20 pts)');
-    if ((breakdown.habitScore || 0) < 15) gaps.push('Build daily financial habit streaks (+up to 25 pts)');
+    if ((breakdown.savingsScore || 0) < 20) gaps.push('Boost your savings rate toward 20–30% (+up to 30 pts)');
+    if ((breakdown.investmentScore || 0) < 15) gaps.push('Allocate 15–20% of income to investments (+up to 20 pts)');
+    if ((breakdown.budgetScore || 0) < 15) gaps.push('Set & stay within your monthly budget (+up to 20 pts)');
+    if ((breakdown.goalScore || 0) < 10) gaps.push('Create and fund a savings goal (+up to 15 pts)');
+    if ((breakdown.habitScore || 0) < 10) gaps.push('Build daily financial habit streaks (+up to 15 pts)');
 
-    return `Your **Financial Health Score** is **${score}/100 (${grade})**:\n\n- **Savings Rate:** ${breakdown.savingsScore || 0}/35\n- **Habit Consistency:** ${breakdown.habitScore || 0}/25\n- **Goal Progress:** ${breakdown.goalScore || 0}/20\n- **Budget Discipline:** ${breakdown.budgetScore || 0}/20\n\n**Fastest way to level up:** ${gaps[0] || 'Keep maintaining your strong financial balance across all 4 pillars!'}`;
+    return `Your **Financial Health Score** is **${score}/100 (${grade})**:\n\n- **Savings Rate:** ${breakdown.savingsScore || 0}/30\n- **Investment Ratio:** ${breakdown.investmentScore || 0}/20\n- **Budget Discipline:** ${breakdown.budgetScore || 0}/20\n- **Goal Progress:** ${breakdown.goalScore || 0}/15\n- **Habit Consistency:** ${breakdown.habitScore || 0}/15\n\n**Fastest way to level up:** ${gaps[0] || 'Keep maintaining your strong financial balance across all 5 pillars!'}`;
   }
 
   // 4. Investments & wealth growth
-  if (/\b(invest|sip|mutual|stock|etf|wealth|portfolio|return|grow)\b/i.test(lower)) {
+  if (
+    /\b(invest(?:ing|ment|ments|ed)?|sip|mutual|stocks?|etf|wealth|portfolio|return|grow|surplus)\b/i.test(
+      lower
+    )
+  ) {
     const investRate =
       metrics.income > 0 ? ((metrics.investments / metrics.income) * 100).toFixed(1) : '0.0';
     const monthlySurplus = Math.max(0, metrics.income - metrics.expenses - metrics.investments);
-    return `You have invested **₹${metrics.investments.toLocaleString()}** so far (**${investRate}%** of income), with **₹${monthlySurplus.toLocaleString()}** unallocated cash surplus.\n\n- **Benchmark:** Aim to channel 15–20% of monthly income into diversified index funds / SIPs after securing a 3–6 month emergency buffer.\n- **Next step:** Log recurring SIPs under **Investment** in **Transactions** so FinForge tracks your investment ratio automatically.`;
+    return `You have invested **₹${metrics.investments.toLocaleString()}** so far (**${investRate}%** of income), with **₹${monthlySurplus.toLocaleString()}** liquid cash surplus.\n\n- **Benchmark:** Aim to channel 15–20% of monthly income into diversified index funds / SIPs after securing a 3–6 month emergency buffer.\n- **Next step:** Log recurring SIPs under **Investment** in **Transactions** so FinForge counts them toward your Investment Ratio (up to 20 Health Score points).`;
   }
 
   // 5. Emergency fund
@@ -409,7 +355,9 @@ function deterministicCoachReply({ message, financialContext }) {
   }
 
   // 6. Cut spending / expenses
-  if (/\b(cut|spend|overspend|reduce|expense|save more|burn|waste)\b/i.test(lower)) {
+  if (
+    /\b(cut|spend(?:ing)?|overspend(?:ing)?|reduce|expenses?|save more|burn|waste)\b/i.test(lower)
+  ) {
     const topList =
       topCategories.length > 0
         ? topCategories
@@ -423,7 +371,7 @@ function deterministicCoachReply({ message, financialContext }) {
         ? `Over budget in ${overBudgets
             .map((b) => `${b.category} (₹${b.spent.toLocaleString()} / ₹${b.limit.toLocaleString()})`)
             .join(', ')}.`
-        : 'No categories are currently over budget.';
+        : 'Within your monthly budget limits.';
 
     const topCat = topCategories[0];
     const potentialSave = topCat ? Math.round(topCat.amount * 0.15) : 0;
@@ -435,9 +383,9 @@ function deterministicCoachReply({ message, financialContext }) {
   }
 
   // 7. Goals & timelines
-  if (/\b(goal|target|save|timeline|deadline|fund)\b/i.test(lower)) {
+  if (/\b(goals?|savings?|targets?|save|timeline|deadline|funds?)\b/i.test(lower)) {
     if (goals.length === 0) {
-      return `You don't have any active savings goals yet. With a current net balance of **₹${metrics.netWorth.toLocaleString()}**, create a target in **Goals** and automate weekly or monthly deposits toward it.`;
+      return `You don't have any active savings goals yet. With a current Net Worth of **₹${metrics.netWorth.toLocaleString()}**, create a target in **Goals** and automate deposits toward it.`;
     }
     const monthlySurplus = Math.max(0, metrics.income - metrics.expenses);
     const lines = goals.slice(0, 3).map((g) => {
@@ -451,9 +399,9 @@ function deterministicCoachReply({ message, financialContext }) {
   }
 
   // 8. Budgets / 50-30-20 plan
-  if (/\b(budget|50\/30\/20|plan|allocate|cap|limit)\b/i.test(lower)) {
+  if (/\b(budgets?|50\/30\/20|plan|allocate|caps?|limits?)\b/i.test(lower)) {
     const base = metrics.income > 0 ? metrics.income : 50000;
-    return `Based on a monthly income baseline of **₹${base.toLocaleString()}**, here is a **50/30/20** budget split:\n\n- **50% Needs (₹${Math.round(base * 0.5).toLocaleString()}):** Housing, Utilities, Groceries, Transport\n- **30% Wants (₹${Math.round(base * 0.3).toLocaleString()}):** Dining, Shopping, Entertainment\n- **20% Savings & Investments (₹${Math.round(base * 0.2).toLocaleString()}):** Emergency fund, Goals, SIPs\n\nOpen **Budgets** and click **AI Budget Plan** to auto-apply category caps from your history.`;
+    return `Based on a monthly income baseline of **₹${base.toLocaleString()}**, here is a **50/30/20** budget split:\n\n- **50% Needs (₹${Math.round(base * 0.5).toLocaleString()}):** Housing, Utilities, Groceries, Transport\n- **30% Wants (₹${Math.round(base * 0.3).toLocaleString()}):** Dining, Shopping, Entertainment\n- **20% Savings & Investments (₹${Math.round(base * 0.2).toLocaleString()}):** Emergency fund, Goals, SIPs\n\nOpen **Budgets** and click **AI Budget Suggestion** to set a monthly spending cap from your history.`;
   }
 
   // 9. Tailored fallback acknowledging user's actual question & data

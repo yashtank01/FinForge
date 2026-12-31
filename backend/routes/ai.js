@@ -47,10 +47,12 @@ async function buildUserFinancialContext(userId) {
     return acc;
   }, {});
 
+  const totalMonthlySpent = monthlyExpenses.reduce((sum, row) => sum + row.spent, 0);
+
   const enrichedBudgets = budgets.map((b) => ({
-    category: b.category,
+    category: b.category === 'Monthly' ? 'Monthly Budget' : b.category,
     limit: b.limit,
-    spent: spentMap[b.category] || 0,
+    spent: b.category === 'Monthly' ? totalMonthlySpent : spentMap[b.category] || 0,
   }));
 
   const health = calculateFinancialHealth({

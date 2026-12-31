@@ -9,6 +9,7 @@ import {
   Sparkles,
   AlertTriangle,
   ArrowRight,
+  X,
 } from 'lucide-react';
 import { apiRequest, getStoredUser, readSessionJson } from '../lib/api';
 
@@ -58,6 +59,8 @@ export default function Dashboard() {
   const [transactions, setTransactions] = useState(() => readSessionJson('cached_trans', []));
   const [habits, setHabits] = useState(() => readSessionJson('cached_habits', []));
   const [healthSummary, setHealthSummary] = useState(null);
+  const [showHabitAlert, setShowHabitAlert] = useState(true);
+  const [showBudgetAlert, setShowBudgetAlert] = useState(true);
   const [error, setError] = useState('');
 
   const userId = user?.id;
@@ -110,8 +113,8 @@ export default function Dashboard() {
     .filter((t) => t.type === 'investment')
     .reduce((acc, t) => acc + t.amount, 0);
 
-  const netSavings = income - expenses - investments;
-  const netWorth = netSavings + investments;
+  const cashBalance = income - expenses - investments;
+  const netWorth = cashBalance + investments;
 
   const today = new Date().toDateString();
   const pendingHabitsCount = habits.filter(
@@ -121,6 +124,15 @@ export default function Dashboard() {
   ).length;
 
   const budgetAlerts = healthSummary?.budgetAlerts || [];
+
+  useEffect(() => {
+    if (pendingHabitsCount === 0 && budgetAlerts.length === 0) return;
+    const timer = setTimeout(() => {
+      setShowHabitAlert(false);
+      setShowBudgetAlert(false);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [pendingHabitsCount, budgetAlerts.length]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -138,17 +150,27 @@ export default function Dashboard() {
           </div>
         )}
 
-        {pendingHabitsCount > 0 && (
-          <div className="mt-4 flex items-center gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl shadow-sm">
-            <Bell size={20} className="text-blue-500 shrink-0" />
-            <span className="font-medium text-sm">
-              Reminder: You have {pendingHabitsCount} daily habit{pendingHabitsCount > 1 ? 's' : ''}{' '}
-              left to complete today. Keep your streak alive!
-            </span>
+        {showHabitAlert && pendingHabitsCount > 0 && (
+          <div className="mt-4 flex items-center justify-between gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl shadow-sm">
+            <div className="flex items-center gap-3">
+              <Bell size={20} className="text-blue-500 shrink-0" />
+              <span className="font-medium text-sm">
+                Reminder: You have {pendingHabitsCount} daily habit{pendingHabitsCount > 1 ? 's' : ''}{' '}
+                left to complete today. Keep your streak alive!
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowHabitAlert(false)}
+              aria-label="Dismiss habit reminder"
+              className="p-1 text-blue-500 hover:text-blue-800 rounded-lg transition-colors shrink-0"
+            >
+              <X size={16} />
+            </button>
           </div>
         )}
 
-        {budgetAlerts.length > 0 && (
+        {showBudgetAlert && budgetAlerts.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl shadow-sm">
             <div className="flex items-center gap-2 text-sm font-medium">
               <AlertTriangle size={18} className="text-amber-600 shrink-0" />
@@ -159,12 +181,22 @@ export default function Dashboard() {
                   .join(', ')}
               </span>
             </div>
-            <Link
-              to="/budgets"
-              className="text-xs font-bold text-amber-800 hover:text-amber-950 flex items-center gap-1"
-            >
-              Review Budgets <ArrowRight size={14} />
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/budgets"
+                className="text-xs font-bold text-amber-800 hover:text-amber-950 flex items-center gap-1"
+              >
+                Review Budgets <ArrowRight size={14} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowBudgetAlert(false)}
+                aria-label="Dismiss budget alert"
+                className="p-1 text-amber-600 hover:text-amber-900 rounded-lg transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -174,7 +206,12 @@ export default function Dashboard() {
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-medium text-slate-500">Total Net Worth</p>
-              <h3 className="text-2xl font-bold text-slate-800 mt-1">₹{netWorth.toLocaleString()}</h3>
+              <h3 className="text-2xl font-bold text-slate-800 mt-1">
+                {netWorth < 0 ? '-' : ''}₹{Math.abs(netWorth).toLocaleString()}
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Cash: {cashBalance < 0 ? '-' : ''}₹{Math.abs(cashBalance).toLocaleString()} • Invested: ₹{investments.toLocaleString()}
+              </p>
             </div>
             <div className="bg-emerald-100 text-emerald-600 p-2 rounded-xl">
               <Wallet size={20} />
@@ -241,16 +278,19 @@ export default function Dashboard() {
                 </p>
                 <div className="flex flex-wrap gap-2 mt-3 text-xs font-semibold">
                   <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
-                    Savings {healthSummary.breakdown.savingsScore}/35
+                    Savings {healthSummary.breakdown.savingsScore}/30
                   </span>
                   <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
-                    Habits {healthSummary.breakdown.habitScore}/25
-                  </span>
-                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
-                    Goals {healthSummary.breakdown.goalScore}/20
+                    Investing {healthSummary.breakdown.investmentScore ?? 0}/20
                   </span>
                   <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
                     Budgets {healthSummary.breakdown.budgetScore}/20
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Goals {healthSummary.breakdown.goalScore}/15
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                    Habits {healthSummary.breakdown.habitScore}/15
                   </span>
                 </div>
               </div>
@@ -335,7 +375,8 @@ export default function Dashboard() {
                         : 'text-red-500'
                   }`}
                 >
-                  {t.type === 'income' ? '+' : '-'}₹{t.amount.toLocaleString()}
+                  {t.type === 'income' ? '+' : t.type === 'investment' ? '↗ ' : '-'}₹
+                  {t.amount.toLocaleString()}
                 </span>
               </div>
             ))}

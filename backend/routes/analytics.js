@@ -44,12 +44,14 @@ router.get('/summary', async (req, res, next) => {
       return acc;
     }, {});
 
+    const totalMonthlySpent = monthlyExpenses.reduce((sum, row) => sum + row.spent, 0);
+
     const enrichedBudgets = budgets.map((b) => {
-      const spent = spentMap[b.category] || 0;
+      const spent = b.category === 'Monthly' ? totalMonthlySpent : spentMap[b.category] || 0;
       const percentUsed = b.limit > 0 ? Number(((spent / b.limit) * 100).toFixed(1)) : 0;
       return {
         _id: b._id,
-        category: b.category,
+        category: b.category === 'Monthly' ? 'Monthly Budget' : b.category,
         limit: b.limit,
         spent,
         percentUsed,

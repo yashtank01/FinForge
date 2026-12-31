@@ -22,7 +22,7 @@ function getMonthDateRange(monthKey) {
 
 router.use(requireAuth);
 
-// Get budgets for a month enriched with real-time spent totals from MongoDB aggregation
+// Get monthly budget(s) enriched with real-time spent totals from MongoDB aggregation
 router.get('/', async (req, res, next) => {
   try {
     const month =
@@ -33,8 +33,8 @@ router.get('/', async (req, res, next) => {
     const { start, end } = getMonthDateRange(month);
     const userObjectId = new mongoose.Types.ObjectId(req.user.id);
 
-    const [budgets, categorySpending] = await Promise.all([
-      Budget.find({ userId: req.user.id, month }).sort({ category: 1 }),
+    const [budgets, expenseTotalsByCategory, expenseTotalsByTitle] = await Promise.all([
+      Budget.find({ userId: req.user.id, month }).sort({ createdAt: -1 }),
       Transaction.aggregate([
         {
           $match: {
@@ -50,15 +50,36 @@ router.get('/', async (req, res, next) => {
           },
         },
       ]),
+      Transaction.aggregate([
+        {
+          $match: {
+            userId: userObjectId,
+            type: 'expense',
+            date: { $gte: start, $lt: end },
+          },
+        },
+        {
+          $group: {
+            _id: '$title',
+            spent: { $sum: '$amount' },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { spent: -1 } },
+        { $limit: 10 },
+      ]),
     ]);
 
-    const spentByCategory = categorySpending.reduce((acc, row) => {
+    const spentByCategory = expenseTotalsByCategory.reduce((acc, row) => {
       acc[row._id] = row.spent;
       return acc;
     }, {});
 
+    const totalMonthlySpent = expenseTotalsByCategory.reduce((sum, row) => sum + row.spent, 0);
+
     const enriched = budgets.map((b) => {
-      const spent = spentByCategory[b.category] || 0;
+      const spent =
+        b.category === 'Monthly' ? totalMonthlySpent : spentByCategory[b.category] || 0;
       const percentUsed = b.limit > 0 ? Number(((spent / b.limit) * 100).toFixed(1)) : 0;
       let status = 'on-track';
       if (percentUsed >= 100) status = 'exceeded';
@@ -76,25 +97,36 @@ router.get('/', async (req, res, next) => {
       };
     });
 
-    return res.json({ month, budgets: enriched });
+    const expenseBreakdown = expenseTotalsByTitle.map((row) => ({
+      title: row._id,
+      spent: row.spent,
+      count: row.count,
+    }));
+
+    return res.json({
+      month,
+      totalSpent: totalMonthlySpent,
+      budgets: enriched,
+      expenseBreakdown,
+    });
   } catch (err) {
     return next(err);
   }
 });
 
-// Create or update a monthly category budget
+// Create or update the monthly budget
 router.post('/', async (req, res, next) => {
   try {
-    const category = typeof req.body.category === 'string' ? req.body.category.trim() : '';
+    const category =
+      typeof req.body.category === 'string' && req.body.category.trim()
+        ? req.body.category.trim()
+        : 'Monthly';
     const limit = Number(req.body.limit);
     const month =
       typeof req.body.month === 'string' && MONTH_REGEX.test(req.body.month)
         ? req.body.month
         : getCurrentMonthKey();
 
-    if (!category) {
-      return res.status(400).json({ message: 'Category is required' });
-    }
     if (!Number.isFinite(limit) || limit <= 0) {
       return res.status(400).json({ message: 'Budget limit must be a positive number' });
     }

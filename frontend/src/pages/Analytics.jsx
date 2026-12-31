@@ -183,7 +183,9 @@ export default function Analytics() {
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-            <h3 className="text-lg font-bold text-slate-800 mb-6">Cash Flow (Income vs Expenses)</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-6">
+              Cash Flow (Income, Expenses &amp; Investments)
+            </h3>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} barGap={8}>
@@ -204,6 +206,7 @@ export default function Analytics() {
                   <Legend wrapperStyle={{ paddingTop: '20px' }} />
                   <Bar dataKey="income" name="Income" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={50} />
                   <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                  <Bar dataKey="investment" name="Investments" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={50} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

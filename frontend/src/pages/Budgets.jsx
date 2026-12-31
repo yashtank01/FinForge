@@ -10,19 +10,9 @@ import {
   AlertCircle,
   Sparkles,
   Check,
+  Receipt,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-
-const BUDGET_CATEGORIES = [
-  'Food',
-  'Housing',
-  'Transport',
-  'Entertainment',
-  'Utilities',
-  'Shopping',
-  'Healthcare',
-  'General',
-];
 
 function getCurrentMonth() {
   const now = new Date();
@@ -33,7 +23,8 @@ export default function Budgets() {
   const navigate = useNavigate();
   const [month, setMonth] = useState(getCurrentMonth);
   const [budgets, setBudgets] = useState([]);
-  const [category, setCategory] = useState('Food');
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [expenseBreakdown, setExpenseBreakdown] = useState([]);
   const [limit, setLimit] = useState('');
   const [aiPlan, setAiPlan] = useState(null);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
@@ -45,6 +36,8 @@ export default function Budgets() {
       try {
         const data = await apiRequest(`/api/budgets?month=${encodeURIComponent(targetMonth)}`);
         setBudgets(data.budgets || []);
+        setTotalSpent(data.totalSpent || 0);
+        setExpenseBreakdown(data.expenseBreakdown || []);
         setError('');
       } catch (err) {
         if (err.status === 401) {
@@ -65,6 +58,8 @@ export default function Budgets() {
       .then((data) => {
         if (!isMounted) return;
         setBudgets(data.budgets || []);
+        setTotalSpent(data.totalSpent || 0);
+        setExpenseBreakdown(data.expenseBreakdown || []);
         setError('');
       })
       .catch((err) => {
@@ -90,7 +85,7 @@ export default function Budgets() {
     try {
       await apiRequest('/api/budgets', {
         method: 'POST',
-        body: { category, limit: Number(limit), month },
+        body: { limit: Number(limit), month },
       });
       setLimit('');
       await loadBudgets(month);
@@ -100,13 +95,12 @@ export default function Budgets() {
   };
 
   const handleEditClick = (budget) => {
-    setCategory(budget.category);
     setLimit(String(budget.limit));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this budget?')) return;
+    if (!window.confirm('Delete this monthly budget?')) return;
     setError('');
     try {
       await apiRequest(`/api/budgets/${id}`, { method: 'DELETE' });
@@ -130,17 +124,13 @@ export default function Budgets() {
   };
 
   const handleApplyAiPlan = async () => {
-    if (!aiPlan?.recommendations?.length) return;
+    if (!aiPlan?.suggestedLimit) return;
     setError('');
     try {
-      await Promise.all(
-        aiPlan.recommendations.map((rec) =>
-          apiRequest('/api/budgets', {
-            method: 'POST',
-            body: { category: rec.category, limit: rec.suggestedLimit, month },
-          })
-        )
-      );
+      await apiRequest('/api/budgets', {
+        method: 'POST',
+        body: { limit: aiPlan.suggestedLimit, month },
+      });
       setAiPlan(null);
       await loadBudgets(month);
     } catch (err) {
@@ -148,17 +138,20 @@ export default function Budgets() {
     }
   };
 
-  const totalLimit = budgets.reduce((sum, b) => sum + b.limit, 0);
-  const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
-  const overallPercent = totalLimit > 0 ? Math.min(100, (totalSpent / totalLimit) * 100) : 0;
+  const activeBudget = budgets.find((b) => b.category === 'Monthly') || budgets[0] || null;
+  const displayLimit = activeBudget?.limit || 0;
+  const displaySpent = activeBudget ? activeBudget.spent : totalSpent;
+  const displayPercent =
+    displayLimit > 0 ? Number(((displaySpent / displayLimit) * 100).toFixed(1)) : 0;
+  const remaining = displayLimit - displaySpent;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800">Monthly Budgets</h1>
+          <h1 className="text-3xl font-bold text-slate-800">Monthly Budget</h1>
           <p className="text-slate-500 mt-1">
-            Set category spending caps, track live expenses, or generate an AI budget plan.
+            Set your overall monthly spending limit and track expenses automatically.
           </p>
         </div>
         <div className="flex items-end gap-3 flex-wrap">
@@ -169,7 +162,7 @@ export default function Budgets() {
             className="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm transition-colors disabled:opacity-50"
           >
             <Sparkles size={16} className="text-emerald-400" />
-            {isGeneratingPlan ? 'Analyzing...' : 'AI Budget Plan'}
+            {isGeneratingPlan ? 'Analyzing...' : 'AI Budget Suggestion'}
           </button>
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
@@ -193,106 +186,38 @@ export default function Budgets() {
       )}
 
       {aiPlan && (
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <Sparkles size={18} className="text-emerald-600" /> AI Recommended Budgets ({month})
-              </h3>
-              <p className="text-sm text-slate-600 mt-0.5">{aiPlan.summary}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleApplyAiPlan}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
-              >
-                <Check size={16} /> Apply All
-              </button>
-              <button
-                type="button"
-                onClick={() => setAiPlan(null)}
-                className="bg-white border border-slate-200 text-slate-600 text-sm font-semibold px-3 py-2 rounded-xl hover:bg-slate-50"
-              >
-                Dismiss
-              </button>
-            </div>
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+              <Sparkles size={18} className="text-emerald-600" /> AI Recommended Monthly Cap:{' '}
+              <span className="text-emerald-700">₹{aiPlan.suggestedLimit?.toLocaleString()}</span>
+            </h3>
+            <p className="text-sm text-slate-600 mt-1">{aiPlan.summary}</p>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {aiPlan.recommendations.map((rec) => (
-              <div key={rec.category} className="bg-white p-4 rounded-xl border border-emerald-100">
-                <div className="flex justify-between items-center font-bold text-slate-800">
-                  <span>{rec.category}</span>
-                  <span className="text-emerald-600">₹{rec.suggestedLimit.toLocaleString()}</span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{rec.reason}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {budgets.length > 0 && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex flex-wrap justify-between items-center gap-4 mb-3">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Monthly Budget Utilization</p>
-              <h2 className="text-2xl font-bold text-slate-800">
-                ₹{totalSpent.toLocaleString()}{' '}
-                <span className="text-base font-medium text-slate-400">
-                  / ₹{totalLimit.toLocaleString()}
-                </span>
-              </h2>
-            </div>
-            <span
-              className={`text-sm font-bold px-3 py-1 rounded-full ${
-                totalSpent > totalLimit
-                  ? 'bg-red-100 text-red-600'
-                  : totalSpent >= totalLimit * 0.8
-                    ? 'bg-amber-100 text-amber-700'
-                    : 'bg-emerald-100 text-emerald-700'
-              }`}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleApplyAiPlan}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
             >
-              {totalLimit > 0 ? `${((totalSpent / totalLimit) * 100).toFixed(1)}% Used` : '0% Used'}
-            </span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-            <div
-              className={`h-3 rounded-full transition-all duration-700 ${
-                totalSpent > totalLimit
-                  ? 'bg-red-500'
-                  : totalSpent >= totalLimit * 0.8
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
-              }`}
-              style={{ width: `${overallPercent}%` }}
-            />
+              <Check size={16} /> Apply Limit
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiPlan(null)}
+              className="bg-white border border-slate-200 text-slate-600 text-sm font-semibold px-3 py-2 rounded-xl hover:bg-slate-50"
+            >
+              Dismiss
+            </button>
           </div>
         </div>
       )}
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-          <div>
+          <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
-              Category
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:ring-1 focus:ring-emerald-500"
-            >
-              {BUDGET_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
-              Monthly Limit (₹)
+              Monthly Spending Limit for {month} (₹)
             </label>
             <input
               type="number"
@@ -301,7 +226,7 @@ export default function Budgets() {
               required
               value={limit}
               onChange={(e) => setLimit(e.target.value)}
-              placeholder="e.g. 8000 (updates existing category if set)"
+              placeholder="e.g. 25000"
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
@@ -309,106 +234,130 @@ export default function Budgets() {
             type="submit"
             className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-colors"
           >
-            <PlusCircle size={18} /> Save Budget
+            <PlusCircle size={18} /> {activeBudget ? 'Update Budget' : 'Save Budget'}
           </button>
         </form>
       </div>
 
       {isLoading ? (
-        <div className="text-slate-500 font-medium">Loading budgets...</div>
-      ) : budgets.length === 0 ? (
-        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 shadow-sm">
-          No budgets set for {month}. Add a category limit above or click <strong>AI Budget Plan</strong>.
+        <div className="text-slate-500 font-medium">Loading budget...</div>
+      ) : !activeBudget ? (
+        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 shadow-sm space-y-2">
+          <p>
+            No monthly budget set for <strong>{month}</strong> yet.
+          </p>
+          <p className="text-sm text-slate-400">
+            Total expenses logged this month: <strong>₹{totalSpent.toLocaleString()}</strong>.
+            Enter a monthly limit above or click <strong>AI Budget Suggestion</strong>.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {budgets.map((budget) => {
-            const barWidth = Math.min(100, budget.percentUsed);
-            const isExceeded = budget.status === 'exceeded';
-            const isWarning = budget.status === 'warning';
-
-            return (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div className="flex justify-between items-start gap-4">
+            <div className="flex items-center gap-3">
               <div
-                key={budget._id}
-                className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
+                className={`p-3 rounded-xl ${
+                  displayPercent >= 100
+                    ? 'bg-red-100 text-red-600'
+                    : displayPercent >= 80
+                      ? 'bg-amber-100 text-amber-600'
+                      : 'bg-emerald-100 text-emerald-600'
+                }`}
+              >
+                <PiggyBank size={24} />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Budget Utilization ({month})</h2>
+                <p className="text-sm text-slate-500">
+                  Spent ₹{displaySpent.toLocaleString()} of ₹{displayLimit.toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`text-sm font-bold px-3 py-1 rounded-full ${
+                  displayPercent >= 100
+                    ? 'bg-red-100 text-red-600'
+                    : displayPercent >= 80
+                      ? 'bg-amber-100 text-amber-700'
+                      : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {displayPercent}% Used
+              </span>
+              <button
+                type="button"
+                onClick={() => handleEditClick(activeBudget)}
+                aria-label="Edit monthly budget"
+                className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
+              >
+                <Pencil size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(activeBudget._id)}
+                aria-label="Delete monthly budget"
+                className="p-2 text-slate-400 hover:text-red-500 transition-colors"
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full bg-slate-100 rounded-full h-3.5 overflow-hidden">
+            <div
+              className={`h-3.5 rounded-full transition-all duration-700 ${
+                displayPercent >= 100
+                  ? 'bg-red-500'
+                  : displayPercent >= 80
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              }`}
+              style={{ width: `${Math.min(100, displayPercent)}%` }}
+            />
+          </div>
+
+          <div className="pt-2 flex items-center justify-between text-sm font-semibold">
+            {remaining < 0 ? (
+              <span className="flex items-center gap-1.5 text-red-600">
+                <AlertTriangle size={16} /> Over budget by ₹{Math.abs(remaining).toLocaleString()}
+              </span>
+            ) : displayPercent >= 80 ? (
+              <span className="flex items-center gap-1.5 text-amber-600">
+                <AlertTriangle size={16} /> ₹{remaining.toLocaleString()} remaining (Near Limit)
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-emerald-600">
+                <CheckCircle2 size={16} /> ₹{remaining.toLocaleString()} remaining this month
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {expenseBreakdown.length > 0 && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex items-center gap-2">
+            <Receipt size={18} className="text-slate-500" />
+            <h3 className="text-lg font-bold text-slate-800">Top Expenses in {month}</h3>
+          </div>
+          <div className="space-y-2.5">
+            {expenseBreakdown.map((item) => (
+              <div
+                key={item.title}
+                className="flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm"
               >
                 <div>
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`p-3 rounded-xl ${
-                          isExceeded
-                            ? 'bg-red-100 text-red-600'
-                            : isWarning
-                              ? 'bg-amber-100 text-amber-600'
-                              : 'bg-emerald-100 text-emerald-600'
-                        }`}
-                      >
-                        <PiggyBank size={22} />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-bold text-slate-800">{budget.category}</h3>
-                        <p className="text-xs text-slate-400">{budget.month}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(budget)}
-                        aria-label={`Edit ${budget.category} budget`}
-                        className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(budget._id)}
-                        aria-label={`Delete ${budget.category} budget`}
-                        className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-between text-sm font-medium mb-2">
-                    <span className="text-slate-500">
-                      Spent: ₹{budget.spent.toLocaleString()}
-                    </span>
-                    <span className="text-slate-800">
-                      Limit: ₹{budget.limit.toLocaleString()}
-                    </span>
-                  </div>
-
-                  <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                    <div
-                      className={`h-2.5 rounded-full transition-all duration-700 ${
-                        isExceeded ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${barWidth}%` }}
-                    />
-                  </div>
+                  <span className="font-semibold text-slate-800">{item.title}</span>
+                  <span className="text-xs text-slate-400 ml-2">
+                    ({item.count} {item.count === 1 ? 'entry' : 'entries'})
+                  </span>
                 </div>
-
-                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
-                  {isExceeded ? (
-                    <span className="flex items-center gap-1 text-red-600">
-                      <AlertTriangle size={14} /> Over by ₹{Math.abs(budget.remaining).toLocaleString()}
-                    </span>
-                  ) : isWarning ? (
-                    <span className="flex items-center gap-1 text-amber-600">
-                      <AlertTriangle size={14} /> ₹{budget.remaining.toLocaleString()} left
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-emerald-600">
-                      <CheckCircle2 size={14} /> ₹{budget.remaining.toLocaleString()} left
-                    </span>
-                  )}
-                  <span className="text-slate-500">{budget.percentUsed}%</span>
-                </div>
+                <span className="font-bold text-red-500">₹{item.spent.toLocaleString()}</span>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
       )}
     </div>

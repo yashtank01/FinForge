@@ -1,28 +1,25 @@
 const express = require('express');
 const Habit = require('../models/Habit');
 const { requireAuth } = require('../middleware/auth');
+const {
+  isCompletedInPeriod,
+  isPreviousPeriod,
+  getAlreadyCompletedMessage,
+} = require('../utils/habitPeriod');
 
 const router = express.Router();
 
 const ALLOWED_FREQUENCIES = new Set(['Daily', 'Weekly', 'Monthly']);
 
-function isSameCalendarDay(a, b) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
 function serializeHabit(habit) {
   const obj = habit.toObject();
-  const completedToday = Boolean(
-    obj.lastCompleted && isSameCalendarDay(new Date(obj.lastCompleted), new Date())
-  );
+  const frequency = obj.frequency || 'Daily';
+  const completedInPeriod = isCompletedInPeriod(obj.lastCompleted, frequency, new Date());
   return {
     ...obj,
     bestStreak: Math.max(obj.bestStreak || 0, obj.streak || 0),
-    completedToday,
+    completedInPeriod,
+    completedToday: completedInPeriod,
   };
 }
 
@@ -102,7 +99,7 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-// Mark habit as completed for the day
+// Mark habit as completed for its current period (Daily / Weekly / Monthly)
 router.put('/:id/complete', async (req, res, next) => {
   try {
     const habit = await Habit.findById(req.params.id);
@@ -114,18 +111,18 @@ router.put('/:id/complete', async (req, res, next) => {
     }
 
     const now = new Date();
-    const lastComplete = habit.lastCompleted ? new Date(habit.lastCompleted) : null;
+    const frequency = habit.frequency || 'Daily';
 
-    if (lastComplete && isSameCalendarDay(now, lastComplete)) {
-      return res.status(400).json({ message: 'Habit already completed today!' });
+    if (isCompletedInPeriod(habit.lastCompleted, frequency, now)) {
+      return res.status(400).json({ message: getAlreadyCompletedMessage(frequency) });
     }
 
-    if (habit.frequency === 'Daily' && lastComplete) {
-      const yesterday = new Date(now);
-      yesterday.setDate(now.getDate() - 1);
-      habit.streak = isSameCalendarDay(yesterday, lastComplete) ? habit.streak + 1 : 1;
+    if (habit.lastCompleted) {
+      habit.streak = isPreviousPeriod(habit.lastCompleted, frequency, now)
+        ? habit.streak + 1
+        : 1;
     } else {
-      habit.streak += 1;
+      habit.streak = 1;
     }
 
     habit.bestStreak = Math.max(habit.bestStreak || 0, habit.streak);

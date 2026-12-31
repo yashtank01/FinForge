@@ -3,6 +3,12 @@ const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 
 const { calculateFinancialHealth } = require('../utils/healthScore');
+const { inferCategory } = require('../utils/categorize');
+const {
+  isCompletedInPeriod,
+  isPreviousPeriod,
+  getAlreadyCompletedMessage,
+} = require('../utils/habitPeriod');
 const { requireAuth } = require('../middleware/auth');
 const { securityHeaders, createRateLimiter } = require('../middleware/security');
 const {
@@ -39,22 +45,41 @@ test('calculateFinancialHealth returns 0 score and No Data Yet for empty profile
   assert.ok(result.insights.length >= 1);
 });
 
-test('calculateFinancialHealth rewards strong savings, habits, goals, and budgets', () => {
+test('calculateFinancialHealth rewards strong savings, investing, budgets, goals, and habits', () => {
   const result = calculateFinancialHealth({
     transactions: [
       { type: 'income', amount: 100000 },
       { type: 'expense', amount: 50000 },
-      { type: 'investment', amount: 10000 },
+      { type: 'investment', amount: 20000 },
     ],
     habits: [{ streak: 7 }, { streak: 10 }],
     goals: [{ targetAmount: 10000, currentAmount: 10000 }],
-    budgets: [{ category: 'Food', limit: 15000, spent: 10000 }],
+    budgets: [{ category: 'Monthly', limit: 70000, spent: 50000 }],
   });
 
   assert.equal(result.score, 100);
   assert.equal(result.grade, 'Excellent');
   assert.equal(result.metrics.savingsRate, 50);
+  assert.equal(result.metrics.investmentRate, 20);
+  assert.equal(result.metrics.cashBalance, 30000);
   assert.equal(result.metrics.netWorth, 50000);
+});
+
+test('calculateFinancialHealth caps score under 40 when net worth is negative and gives 0 for zero-streak habits', () => {
+  const result = calculateFinancialHealth({
+    transactions: [{ type: 'expense', amount: 500 }],
+    habits: [{ streak: 0 }, { streak: 7 }],
+    goals: [{ targetAmount: 1000, currentAmount: 1000 }],
+    budgets: [],
+  });
+
+  assert.ok(result.score <= 39);
+  assert.equal(result.grade, 'Needs Attention');
+
+  const zeroStreak = calculateFinancialHealth({
+    habits: [{ streak: 0 }],
+  });
+  assert.equal(zeroStreak.breakdown.habitScore, 0);
 });
 
 test('requireAuth rejects missing/invalid tokens and accepts valid JWT', () => {
@@ -130,7 +155,8 @@ test('generateBudgetPlan and chatWithFinancialCoach produce grounded output', as
     monthlyIncome: 60000,
     categoryTotals: { Food: 8000, Transport: 4000 },
   });
-  assert.ok(plan.recommendations.length >= 2);
+  assert.ok(plan.suggestedLimit > 0);
+  assert.equal(plan.currentSpend, 12000);
   assert.equal(plan.provider, 'finforge-engine');
 
   const coach = await chatWithFinancialCoach({
@@ -189,4 +215,63 @@ test('generateBudgetPlan and chatWithFinancialCoach produce grounded output', as
     },
   });
   assert.ok(topCatReply.reply.includes('#1 expense category is **Food**'));
+
+  const curatedQuestions = [
+    'Summarize my financial health',
+    'Explain my Health Score breakdown',
+    'Where can I cut spending this month?',
+    'Analyze my top spending category',
+    'Build me a 50/30/20 budget plan',
+    'How fast can I reach my savings goals?',
+    'How much should I keep in an emergency fund?',
+    'Review my investments and cash surplus',
+  ];
+
+  const sampleContext = {
+    score: 72,
+    grade: 'Strong',
+    breakdown: { savingsScore: 25, investmentScore: 15, budgetScore: 15, goalScore: 10, habitScore: 7 },
+    metrics: { income: 60000, expenses: 25000, investments: 10000, netWorth: 35000, savingsRate: 58.3 },
+    topCategories: [{ category: 'Housing', amount: 20000 }],
+    budgets: [{ category: 'Monthly Budget', limit: 30000, spent: 25000 }],
+    goals: [{ title: 'Laptop', targetAmount: 50000, currentAmount: 10000 }],
+  };
+
+  for (const question of curatedQuestions) {
+    const res = await chatWithFinancialCoach({
+      message: question,
+      history: [],
+      financialContext: sampleContext,
+    });
+    assert.equal(
+      res.reply.includes('Looking at your question'),
+      false,
+      `Question hit generic fallback: ${question}`
+    );
+  }
+});
+
+test('inferCategory maps common transaction titles for budgets and analytics', () => {
+  assert.equal(inferCategory('Zomato lunch', 'expense'), 'Food');
+  assert.equal(inferCategory('Uber airport ride', 'expense'), 'Transport');
+  assert.equal(inferCategory('Monthly Rent', 'expense'), 'Housing');
+  assert.equal(inferCategory('Books', 'expense'), 'Books');
+  assert.equal(inferCategory('Client Bonus', 'income'), 'Salary');
+});
+
+test('habitPeriod validates Daily, Weekly, and Monthly periods accurately', () => {
+  const thursday = new Date(2026, 11, 31, 12, 0, 0); // Dec 31, 2026 (Thu)
+  const mondaySameWeek = new Date(2026, 11, 28, 9, 0, 0); // Dec 28, 2026 (Mon)
+  const decFirst = new Date(2026, 11, 1, 9, 0, 0); // Dec 1, 2026
+  const novMid = new Date(2026, 10, 15, 9, 0, 0); // Nov 15, 2026
+
+  assert.equal(isCompletedInPeriod(mondaySameWeek, 'Daily', thursday), false);
+  assert.equal(isCompletedInPeriod(mondaySameWeek, 'Weekly', thursday), true);
+  assert.equal(isCompletedInPeriod(decFirst, 'Weekly', thursday), false);
+  assert.equal(isCompletedInPeriod(decFirst, 'Monthly', thursday), true);
+  assert.equal(isCompletedInPeriod(novMid, 'Monthly', thursday), false);
+
+  assert.equal(isPreviousPeriod(novMid, 'Monthly', thursday), true);
+  assert.equal(getAlreadyCompletedMessage('Weekly'), 'Habit already completed this week!');
+  assert.equal(getAlreadyCompletedMessage('Monthly'), 'Habit already completed this month!');
 });

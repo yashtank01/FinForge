@@ -84,8 +84,8 @@ export default function Landing() {
           className="text-base md:text-lg text-slate-500 max-w-2xl mx-auto mb-8 opacity-0 animate-slide-up"
           style={{ animationDelay: '0.3s' }}
         >
-          Track expenses with natural-language AI, enforce monthly category budgets, monitor your
-          Financial Health Score, and chat with an AI coach grounded in your real data.
+          Track income and expenses cleanly, enforce monthly spending budgets, monitor your
+          Financial Health Score, and get AI coaching grounded in your real data.
         </p>
 
         <div
@@ -111,10 +111,10 @@ export default function Landing() {
             <div className="bg-emerald-100 text-emerald-600 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 animate-float">
               <Sparkles size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-2">AI Coach &amp; Quick-Fill</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-2">AI Financial Coach</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Log transactions from plain English and get personalized financial coaching backed by
-              your live balances, goals, and spending habits.
+              Get instant, personalized coaching on spending cuts, budgets, and savings goals backed
+              by your live balances and financial habits.
             </p>
           </div>
 
@@ -147,8 +147,8 @@ export default function Landing() {
             </div>
             <h3 className="text-lg font-bold text-slate-800 mb-2">Smart Budgets &amp; Goals</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Set monthly category limits with overspend alerts, apply AI budget plans, and track
-              savings targets with deadlines.
+              Set monthly spending limits with overspend alerts, apply AI budget suggestions, and
+              track savings targets with deadlines.
             </p>
           </div>
         </div>
