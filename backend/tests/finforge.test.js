@@ -30,10 +30,11 @@ function createMockRes() {
   };
 }
 
-test('calculateFinancialHealth returns baseline guidance for empty profile', () => {
+test('calculateFinancialHealth returns 0 score and No Data Yet for empty profile', () => {
   const result = calculateFinancialHealth({});
-  assert.equal(result.score, 10);
-  assert.equal(result.grade, 'Needs Attention');
+  assert.equal(result.hasData, false);
+  assert.equal(result.score, 0);
+  assert.equal(result.grade, 'No Data Yet');
   assert.equal(result.metrics.netWorth, 0);
   assert.ok(result.insights.length >= 1);
 });
@@ -146,4 +147,46 @@ test('generateBudgetPlan and chatWithFinancialCoach produce grounded output', as
   });
   assert.ok(coach.reply.includes('Food'));
   assert.ok(coach.reply.includes('25,000'));
+
+  const categoryReply = await chatWithFinancialCoach({
+    message: 'How much did I spend on Food?',
+    history: [],
+    financialContext: {
+      score: 72,
+      grade: 'Strong',
+      metrics: { income: 60000, expenses: 25000, investments: 10000, netWorth: 35000, savingsRate: 58.3 },
+      topCategories: [{ category: 'Food', amount: 8000 }],
+      budgets: [{ category: 'Food', limit: 10000, spent: 8000 }],
+      goals: [],
+    },
+  });
+  assert.ok(categoryReply.reply.includes('80.0% used'));
+
+  const summaryReply = await chatWithFinancialCoach({
+    message: 'Summarize my financial health',
+    history: [],
+    financialContext: {
+      score: 72,
+      grade: 'Strong',
+      metrics: { income: 60000, expenses: 25000, investments: 10000, netWorth: 35000, savingsRate: 58.3 },
+      topCategories: [{ category: 'Food', amount: 8000 }],
+      budgets: [],
+      goals: [],
+    },
+  });
+  assert.ok(summaryReply.reply.includes('FinForge Financial Summary'));
+
+  const topCatReply = await chatWithFinancialCoach({
+    message: 'Analyze my top spending category',
+    history: [],
+    financialContext: {
+      score: 72,
+      grade: 'Strong',
+      metrics: { income: 60000, expenses: 25000, investments: 10000, netWorth: 35000, savingsRate: 58.3 },
+      topCategories: [{ category: 'Food', amount: 8000 }],
+      budgets: [],
+      goals: [],
+    },
+  });
+  assert.ok(topCatReply.reply.includes('#1 expense category is **Food**'));
 });

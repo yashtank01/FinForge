@@ -305,10 +305,111 @@ async function generateBudgetPlan({ monthlyIncome, categoryTotals }) {
 }
 
 function deterministicCoachReply({ message, financialContext }) {
-  const lower = message.toLowerCase();
-  const { metrics, score, grade, topCategories, budgets, goals } = financialContext;
+  const lower = message.trim().toLowerCase();
+  const { metrics, score, grade, breakdown = {}, topCategories = [], budgets = [], goals = [] } =
+    financialContext;
 
-  if (/\b(cut|spend|overspend|reduce|expense|save more)\b/i.test(lower)) {
+  const hasTransactions =
+    metrics.income > 0 || metrics.expenses > 0 || metrics.investments > 0;
+
+  // 1. Greeting intent
+  if (/^(hi|hello|hey|hii|yo|namaste|good (morning|afternoon|evening))\b[!.]*$/i.test(lower)) {
+    if (!hasTransactions) {
+      return `Hello! Your FinForge ledger is currently empty (Health Score: **0/100**).\n\n- Start by logging your monthly income and a few expenses in **Transactions** (or try **AI Quick-Fill**).\n- Once you add data, ask me where to cut spending, how to allocate a 50/30/20 budget, or how to plan your savings goals.`;
+    }
+    return `Hello! Right now your **Net Worth** is **₹${metrics.netWorth.toLocaleString()}** with a **${metrics.savingsRate}%** savings rate (Health Score: **${score}/100 — ${grade}**).\n\nWhat would you like to focus on today—cutting expenses, optimizing budgets, planning investments, or hitting a savings goal faster?`;
+  }
+
+  // 1b. Polite decline / closing
+  if (/^(no|nope|nah|nothing|none|all good|done|thanks|thank you)\b[!.]*$/i.test(lower)) {
+    return `Got it! Whenever you'd like to review your **Net Worth**, check a budget category, or plan a savings target, just pick one of the questions below.`;
+  }
+
+  // 1c. Executive financial summary
+  if (/\bsummarize\b|\bsummary\b|\boverview\b/i.test(lower)) {
+    const topCat = topCategories[0]
+      ? `${topCategories[0].category} (₹${topCategories[0].amount.toLocaleString()})`
+      : 'None logged yet';
+    return `Here is your executive **FinForge Financial Summary**:\n\n- **Net Worth:** ₹${metrics.netWorth.toLocaleString()} | **Savings Rate:** ${metrics.savingsRate}%\n- **Income:** ₹${metrics.income.toLocaleString()} | **Expenses:** ₹${metrics.expenses.toLocaleString()} | **Investments:** ₹${metrics.investments.toLocaleString()}\n- **Health Score:** **${score}/100 (${grade})**\n- **Top Expense Category:** ${topCat}\n- **Active Budgets:** ${budgets.length} | **Active Goals:** ${goals.length}`;
+  }
+
+  // 1d. Top spending category deep-dive
+  if (/\btop spending category\b|\bbiggest expense\b/i.test(lower)) {
+    const top = topCategories[0];
+    if (!top) {
+      return `You haven't logged any expenses yet, so there is no top spending category to analyze. Add a few expenses in **Transactions** first.`;
+    }
+    const sharePct =
+      metrics.expenses > 0 ? ((top.amount / metrics.expenses) * 100).toFixed(1) : '0.0';
+    const budgetItem = budgets.find(
+      (b) => b.category.toLowerCase() === top.category.toLowerCase()
+    );
+    return `Your #1 expense category is **${top.category}** at **₹${top.amount.toLocaleString()}** (**${sharePct}%** of your total expenses).\n\n- **Monthly Budget:** ${
+      budgetItem
+        ? `₹${budgetItem.spent.toLocaleString()} / ₹${budgetItem.limit.toLocaleString()} (${(
+            (budgetItem.spent / budgetItem.limit) *
+            100
+          ).toFixed(1)}% used)`
+        : `No monthly cap set yet for ${top.category}`
+    }\n- **Optimization Tip:** Trimming ${top.category} by 10% saves **₹${Math.round(
+      top.amount * 0.1
+    ).toLocaleString()}** per cycle.`;
+  }
+
+  // 2. Category-specific lookup (if user mentions a spending category)
+  const mentionedCategory = ALLOWED_CATEGORIES.find(
+    (cat) => cat !== 'General' && lower.includes(cat.toLowerCase())
+  );
+  if (mentionedCategory) {
+    const spentItem = topCategories.find(
+      (c) => c.category.toLowerCase() === mentionedCategory.toLowerCase()
+    );
+    const budgetItem = budgets.find(
+      (b) => b.category.toLowerCase() === mentionedCategory.toLowerCase()
+    );
+    const spentVal = spentItem ? spentItem.amount : 0;
+
+    if (budgetItem) {
+      const pct = budgetItem.limit > 0 ? ((budgetItem.spent / budgetItem.limit) * 100).toFixed(1) : 0;
+      return `Here is your **${mentionedCategory}** breakdown:\n\n- **Total logged:** ₹${spentVal.toLocaleString()}\n- **This month's budget:** ₹${budgetItem.spent.toLocaleString()} / ₹${budgetItem.limit.toLocaleString()} (**${pct}% used**)\n- **Tip:** ${
+        budgetItem.spent > budgetItem.limit
+          ? `You are over by ₹${(budgetItem.spent - budgetItem.limit).toLocaleString()}. Pause non-essential ${mentionedCategory.toLowerCase()} purchases for the rest of the month.`
+          : `You still have ₹${(budgetItem.limit - budgetItem.spent).toLocaleString()} left within your cap.`
+      }`;
+    }
+
+    return `You have logged **₹${spentVal.toLocaleString()}** in **${mentionedCategory}** so far, and you don't have a monthly budget cap set for it yet.\n\nSetting a limit in **Budgets** will track ${mentionedCategory} automatically and alert you at 80% usage.`;
+  }
+
+  // 3. Score / rating explanation
+  if (/\b(score|health|rating|points|grade|improve)\b/i.test(lower)) {
+    const gaps = [];
+    if ((breakdown.savingsScore || 0) < 25) gaps.push('Boost your savings rate toward 20–30% (+up to 35 pts)');
+    if ((breakdown.budgetScore || 0) < 15) gaps.push('Set & stay within monthly category budgets (+up to 20 pts)');
+    if ((breakdown.goalScore || 0) < 15) gaps.push('Create and fund a savings goal (+up to 20 pts)');
+    if ((breakdown.habitScore || 0) < 15) gaps.push('Build daily financial habit streaks (+up to 25 pts)');
+
+    return `Your **Financial Health Score** is **${score}/100 (${grade})**:\n\n- **Savings Rate:** ${breakdown.savingsScore || 0}/35\n- **Habit Consistency:** ${breakdown.habitScore || 0}/25\n- **Goal Progress:** ${breakdown.goalScore || 0}/20\n- **Budget Discipline:** ${breakdown.budgetScore || 0}/20\n\n**Fastest way to level up:** ${gaps[0] || 'Keep maintaining your strong financial balance across all 4 pillars!'}`;
+  }
+
+  // 4. Investments & wealth growth
+  if (/\b(invest|sip|mutual|stock|etf|wealth|portfolio|return|grow)\b/i.test(lower)) {
+    const investRate =
+      metrics.income > 0 ? ((metrics.investments / metrics.income) * 100).toFixed(1) : '0.0';
+    const monthlySurplus = Math.max(0, metrics.income - metrics.expenses - metrics.investments);
+    return `You have invested **₹${metrics.investments.toLocaleString()}** so far (**${investRate}%** of income), with **₹${monthlySurplus.toLocaleString()}** unallocated cash surplus.\n\n- **Benchmark:** Aim to channel 15–20% of monthly income into diversified index funds / SIPs after securing a 3–6 month emergency buffer.\n- **Next step:** Log recurring SIPs under **Investment** in **Transactions** so FinForge tracks your investment ratio automatically.`;
+  }
+
+  // 5. Emergency fund
+  if (/\b(emergency|buffer|safety|rainy|reserve)\b/i.test(lower)) {
+    const baselineMonthly = metrics.expenses > 0 ? metrics.expenses : 20000;
+    const minFund = baselineMonthly * 3;
+    const idealFund = baselineMonthly * 6;
+    return `Based on your logged expenses (**₹${metrics.expenses.toLocaleString()}**), a strong emergency reserve is **3–6 months** of core costs:\n\n- **Starter target (3 months):** ₹${minFund.toLocaleString()}\n- **Full safety net (6 months):** ₹${idealFund.toLocaleString()}\n\nCreate an **Emergency Fund** target in **Goals** to track your progress toward ₹${minFund.toLocaleString()}.`;
+  }
+
+  // 6. Cut spending / expenses
+  if (/\b(cut|spend|overspend|reduce|expense|save more|burn|waste)\b/i.test(lower)) {
     const topList =
       topCategories.length > 0
         ? topCategories
@@ -319,17 +420,24 @@ function deterministicCoachReply({ message, financialContext }) {
     const overBudgets = budgets.filter((b) => b.spent > b.limit);
     const overText =
       overBudgets.length > 0
-        ? `You are currently over budget in ${overBudgets
+        ? `Over budget in ${overBudgets
             .map((b) => `${b.category} (₹${b.spent.toLocaleString()} / ₹${b.limit.toLocaleString()})`)
             .join(', ')}.`
         : 'No categories are currently over budget.';
 
-    return `Your total expenses are **₹${metrics.expenses.toLocaleString()}** against **₹${metrics.income.toLocaleString()}** income (Savings Rate: **${metrics.savingsRate}%**).\n\n- **Top spending areas:** ${topList}\n- **Budget status:** ${overText}\n- **Action step:** Trimming your top category by 10–15% would immediately raise your monthly surplus and lift your Health Score (${score}/100).`;
+    const topCat = topCategories[0];
+    const potentialSave = topCat ? Math.round(topCat.amount * 0.15) : 0;
+    return `Your total expenses are **₹${metrics.expenses.toLocaleString()}** against **₹${metrics.income.toLocaleString()}** income (Savings Rate: **${metrics.savingsRate}%**).\n\n- **Top spending areas:** ${topList}\n- **Budget status:** ${overText}\n- **Action step:** ${
+      topCat
+        ? `Cutting **${topCat.category}** by 15% frees up **₹${potentialSave.toLocaleString()}** immediately.`
+        : 'Log your expenses for a week so I can pinpoint your highest-impact savings opportunities.'
+    }`;
   }
 
-  if (/\b(goal|target|save|timeline|laptop|fund)\b/i.test(lower)) {
+  // 7. Goals & timelines
+  if (/\b(goal|target|save|timeline|deadline|fund)\b/i.test(lower)) {
     if (goals.length === 0) {
-      return `You don't have any active savings goals yet. With a current net surplus of **₹${metrics.netWorth.toLocaleString()}**, create a goal in the **Goals** tab and allocate 20% of monthly income toward it.`;
+      return `You don't have any active savings goals yet. With a current net balance of **₹${metrics.netWorth.toLocaleString()}**, create a target in **Goals** and automate weekly or monthly deposits toward it.`;
     }
     const monthlySurplus = Math.max(0, metrics.income - metrics.expenses);
     const lines = goals.slice(0, 3).map((g) => {
@@ -339,15 +447,25 @@ function deterministicCoachReply({ message, financialContext }) {
         estMonths ? `, ~${estMonths} mo at current surplus` : ''
       })`;
     });
-    return `Here is your savings goal snapshot:\n\n${lines.join('\n')}\n\nKeep automating deposits right after income arrives to lock in progress before discretionary spending.`;
+    return `Here is your savings goal timeline:\n\n${lines.join('\n')}\n\nMoving goal deposits right after income arrives prevents discretionary overspending.`;
   }
 
-  if (/\b(budget|50\/30\/20|plan|allocate)\b/i.test(lower)) {
+  // 8. Budgets / 50-30-20 plan
+  if (/\b(budget|50\/30\/20|plan|allocate|cap|limit)\b/i.test(lower)) {
     const base = metrics.income > 0 ? metrics.income : 50000;
-    return `Based on a monthly income baseline of **₹${base.toLocaleString()}**, here is a practical **50/30/20** allocation:\n\n- **50% Needs (₹${Math.round(base * 0.5).toLocaleString()}):** Housing, Utilities, Groceries, Transport\n- **30% Wants (₹${Math.round(base * 0.3).toLocaleString()}):** Dining, Shopping, Entertainment\n- **20% Savings & Investments (₹${Math.round(base * 0.2).toLocaleString()}):** Emergency fund, Goals, SIPs\n\nYou can also use **AI Budget Plan** on the **Budgets** page to auto-apply category caps from your real history.`;
+    return `Based on a monthly income baseline of **₹${base.toLocaleString()}**, here is a **50/30/20** budget split:\n\n- **50% Needs (₹${Math.round(base * 0.5).toLocaleString()}):** Housing, Utilities, Groceries, Transport\n- **30% Wants (₹${Math.round(base * 0.3).toLocaleString()}):** Dining, Shopping, Entertainment\n- **20% Savings & Investments (₹${Math.round(base * 0.2).toLocaleString()}):** Emergency fund, Goals, SIPs\n\nOpen **Budgets** and click **AI Budget Plan** to auto-apply category caps from your history.`;
   }
 
-  return `Here is your live FinForge financial snapshot:\n\n- **Financial Health Score:** **${score}/100 (${grade})**\n- **Net Worth:** ₹${metrics.netWorth.toLocaleString()} | **Savings Rate:** ${metrics.savingsRate}%\n- **Income:** ₹${metrics.income.toLocaleString()} | **Expenses:** ₹${metrics.expenses.toLocaleString()} | **Investments:** ₹${metrics.investments.toLocaleString()}\n\nAsk me things like *"Where can I cut spending?"*, *"How fast can I reach my goals?"*, or *"Build me a 50/30/20 budget plan"*.`;
+  // 9. Tailored fallback acknowledging user's actual question & data
+  if (!hasTransactions) {
+    return `I'd love to help with *"${message.trim()}"*, but your account doesn't have any transactions yet.\n\nLog at least one income or expense in **Transactions**, then ask me again for tailored analysis on your numbers! *(Tip: add a free \`GEMINI_API_KEY\` in \`backend/.env\` for open-ended LLM conversations.)*`;
+  }
+
+  return `Looking at your question (*"${message.trim()}"*) against your live FinForge data:\n\n- **Net Worth:** ₹${metrics.netWorth.toLocaleString()} | **Savings Rate:** ${metrics.savingsRate}% | **Health Score:** ${score}/100 (${grade})\n- **Top Expense:** ${
+    topCategories[0]
+      ? `${topCategories[0].category} (₹${topCategories[0].amount.toLocaleString()})`
+      : 'None logged yet'
+  }\n\nAsk specifically about any category (e.g., *Food*, *Transport*), your **Health Score**, **investments**, **emergency fund**, or **savings goals**—or add \`GEMINI_API_KEY\` to \`backend/.env\` for full conversational LLM mode.`;
 }
 
 /**

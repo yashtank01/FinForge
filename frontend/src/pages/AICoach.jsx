@@ -1,29 +1,81 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, Send, Sparkles, User, AlertCircle } from 'lucide-react';
+import { Bot, Sparkles, User, AlertCircle, RotateCcw, MessageCircleQuestion } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 
-const QUICK_PROMPTS = [
-  'Where can I cut spending this month?',
-  'How fast can I reach my savings goals?',
-  'Build me a 50/30/20 budget plan',
-  'Summarize my financial health',
+const CURATED_QUESTIONS = [
+  {
+    label: 'Summarize my financial health',
+    tag: 'Overview',
+  },
+  {
+    label: 'Explain my Health Score breakdown',
+    tag: 'Score',
+  },
+  {
+    label: 'Where can I cut spending this month?',
+    tag: 'Expenses',
+  },
+  {
+    label: 'Analyze my top spending category',
+    tag: 'Categories',
+  },
+  {
+    label: 'Build me a 50/30/20 budget plan',
+    tag: 'Budgets',
+  },
+  {
+    label: 'How fast can I reach my savings goals?',
+    tag: 'Goals',
+  },
+  {
+    label: 'How much should I keep in an emergency fund?',
+    tag: 'Safety Net',
+  },
+  {
+    label: 'Review my investments and cash surplus',
+    tag: 'Wealth',
+  },
 ];
+
+const INITIAL_MESSAGE = {
+  role: 'assistant',
+  content:
+    'Hi! I am **FinForge AI Coach**. Select any financial question below to get an instant analysis grounded in your live transactions, budgets, habits, and savings goals.',
+};
 
 function renderFormattedText(text) {
   return text.split('\n').map((line, lineIdx) => {
-    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    const parts = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     return (
       <p key={lineIdx} className={line.trim() === '' ? 'h-2' : 'leading-relaxed'}>
-        {parts.map((part, idx) =>
-          part.startsWith('**') && part.endsWith('**') ? (
-            <strong key={idx} className="font-semibold text-slate-900">
-              {part.slice(2, -2)}
-            </strong>
-          ) : (
-            <span key={idx}>{part}</span>
-          )
-        )}
+        {parts.map((part, idx) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return (
+              <strong key={idx} className="font-semibold text-slate-900">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          if (part.startsWith('*') && part.endsWith('*')) {
+            return (
+              <em key={idx} className="italic">
+                {part.slice(1, -1)}
+              </em>
+            );
+          }
+          if (part.startsWith('`') && part.endsWith('`')) {
+            return (
+              <code
+                key={idx}
+                className="bg-slate-200/70 text-slate-800 px-1 py-0.5 rounded text-xs font-mono"
+              >
+                {part.slice(1, -1)}
+              </code>
+            );
+          }
+          return <span key={idx}>{part}</span>;
+        })}
       </p>
     );
   });
@@ -31,14 +83,7 @@ function renderFormattedText(text) {
 
 export default function AICoach() {
   const navigate = useNavigate();
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content:
-        'Hi! I am **FinForge AI Coach**. I analyze your real income, expenses, budgets, habits, and savings goals to give personalized financial guidance. Pick a prompt below or ask me anything.',
-    },
-  ]);
-  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
   const [provider, setProvider] = useState('');
   const [snapshot, setSnapshot] = useState(null);
@@ -49,14 +94,12 @@ export default function AICoach() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  const sendMessage = async (promptText) => {
-    const trimmed = promptText.trim();
-    if (!trimmed || isLoading) return;
+  const askQuestion = async (questionText) => {
+    if (isLoading) return;
 
     setError('');
-    const nextMessages = [...messages, { role: 'user', content: trimmed }];
+    const nextMessages = [...messages, { role: 'user', content: questionText }];
     setMessages(nextMessages);
-    setInput('');
     setIsLoading(true);
 
     try {
@@ -67,7 +110,7 @@ export default function AICoach() {
 
       const data = await apiRequest('/api/ai/coach', {
         method: 'POST',
-        body: { message: trimmed, history: historyPayload },
+        body: { message: questionText, history: historyPayload },
       });
 
       setProvider(data.provider || 'finforge-engine');
@@ -84,9 +127,9 @@ export default function AICoach() {
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    sendMessage(input);
+  const handleReset = () => {
+    setMessages([INITIAL_MESSAGE]);
+    setError('');
   };
 
   return (
@@ -97,7 +140,7 @@ export default function AICoach() {
             <Sparkles className="text-emerald-500" size={28} /> AI Financial Coach
           </h1>
           <p className="text-slate-500 mt-1">
-            Personalized advice grounded in your live FinForge financial data.
+            Click any guided financial question below for insights grounded in your live FinForge data.
           </p>
         </div>
 
@@ -108,9 +151,24 @@ export default function AICoach() {
             </span>
           )}
           {provider && (
-            <span className="text-xs font-semibold bg-slate-900 text-white px-3 py-1.5 rounded-full uppercase tracking-wider">
+            <span
+              className={`text-xs font-semibold px-3 py-1.5 rounded-full uppercase tracking-wider ${
+                provider === 'finforge-engine'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : 'bg-slate-900 text-white'
+              }`}
+            >
               {provider === 'finforge-engine' ? 'FinForge AI Engine' : `${provider} LLM`}
             </span>
+          )}
+          {messages.length > 1 && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
+            >
+              <RotateCcw size={13} /> Clear
+            </button>
           )}
         </div>
       </div>
@@ -122,22 +180,8 @@ export default function AICoach() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {QUICK_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            disabled={isLoading}
-            onClick={() => sendMessage(prompt)}
-            className="text-xs font-semibold bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 px-3.5 py-2 rounded-full transition-colors shadow-sm disabled:opacity-50"
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[540px]">
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+        <div className="h-[380px] overflow-y-auto p-6 space-y-5">
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             return (
@@ -148,7 +192,7 @@ export default function AICoach() {
                   </div>
                 )}
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm space-y-1.5 ${
+                  className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm space-y-1.5 ${
                     isUser
                       ? 'bg-slate-900 text-white rounded-br-sm'
                       : 'bg-slate-50 text-slate-700 border border-slate-100 rounded-bl-sm'
@@ -178,25 +222,30 @@ export default function AICoach() {
           <div ref={bottomRef} />
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="p-4 border-t border-slate-100 flex gap-3 items-center bg-slate-50/60 rounded-b-2xl"
-        >
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about spending cuts, savings rate, budgets, or goal timelines..."
-            className="flex-1 bg-white border border-slate-200 rounded-xl py-3 px-4 text-sm outline-none focus:ring-1 focus:ring-emerald-500"
-          />
-          <button
-            type="submit"
-            disabled={isLoading || !input.trim()}
-            className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 px-5 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
-          >
-            <Send size={18} /> Send
-          </button>
-        </form>
+        <div className="p-5 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <MessageCircleQuestion size={15} className="text-emerald-600" />
+            Choose a Financial Question
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {CURATED_QUESTIONS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={isLoading}
+                onClick={() => askQuestion(item.label)}
+                className="text-left bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl px-4 py-3 transition-all shadow-xs flex items-center justify-between gap-3 disabled:opacity-50 group"
+              >
+                <span className="text-sm font-medium text-slate-700 group-hover:text-emerald-800">
+                  {item.label}
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-emerald-100 text-slate-500 group-hover:text-emerald-700 shrink-0">
+                  {item.tag}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

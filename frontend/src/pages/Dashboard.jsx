@@ -12,11 +12,19 @@ import {
 } from 'lucide-react';
 import { apiRequest, getStoredUser, readSessionJson } from '../lib/api';
 
-function ScoreRing({ score }) {
+function ScoreRing({ score, hasData = true }) {
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
-  const strokeColor = score >= 80 ? '#10b981' : score >= 60 ? '#3b82f6' : score >= 40 ? '#f59e0b' : '#ef4444';
+  const strokeColor = !hasData
+    ? '#cbd5e1'
+    : score >= 80
+      ? '#10b981'
+      : score >= 60
+        ? '#3b82f6'
+        : score >= 40
+          ? '#f59e0b'
+          : '#ef4444';
 
   return (
     <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
@@ -217,7 +225,7 @@ export default function Dashboard() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-center gap-6">
-              <ScoreRing score={healthSummary.score} />
+              <ScoreRing score={healthSummary.score} hasData={healthSummary.hasData !== false} />
               <div>
                 <div className="flex items-center gap-2">
                   <Sparkles size={18} className="text-emerald-500" />

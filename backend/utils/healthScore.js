@@ -2,6 +2,9 @@
  * Computes a 0-100 Financial Health Score and actionable insights from user data.
  */
 function calculateFinancialHealth({ transactions = [], habits = [], goals = [], budgets = [] }) {
+  const hasData =
+    transactions.length > 0 || habits.length > 0 || goals.length > 0 || budgets.length > 0;
+
   const income = transactions
     .filter((t) => t.type === 'income')
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
@@ -13,11 +16,36 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
   const savingsRate = income > 0 ? ((income - expenses) / income) * 100 : 0;
-  // 30%+ savings rate earns full 35 points
+
+  if (!hasData) {
+    return {
+      hasData: false,
+      score: 0,
+      grade: 'No Data Yet',
+      metrics: {
+        income: 0,
+        expenses: 0,
+        investments: 0,
+        netWorth: 0,
+        savingsRate: 0,
+      },
+      breakdown: {
+        savingsScore: 0,
+        habitScore: 0,
+        goalScore: 0,
+        budgetScore: 0,
+      },
+      insights: [
+        'Log your first transaction, set a monthly budget, or create a goal to unlock your Financial Health Score.',
+      ],
+    };
+  }
+
+  // Savings Rate (up to 35 points; 30%+ savings rate earns full points)
   const savingsScore =
     income > 0 ? Math.max(0, Math.min(35, Math.round((savingsRate / 30) * 35))) : 0;
 
-  // Habit consistency (up to 25 points)
+  // Habit Consistency (up to 25 points)
   const activeHabits = habits.length;
   const avgStreak =
     activeHabits > 0
@@ -26,7 +54,7 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
   const habitScore =
     activeHabits > 0 ? Math.min(25, Math.round(10 + Math.min(avgStreak, 7) * (15 / 7))) : 0;
 
-  // Goal progress (up to 20 points)
+  // Goal Progress (up to 20 points)
   const avgGoalProgress =
     goals.length > 0
       ? goals.reduce((sum, g) => {
@@ -37,8 +65,8 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
       : 0;
   const goalScore = goals.length > 0 ? Math.round(avgGoalProgress * 20) : 0;
 
-  // Budget discipline (up to 20 points)
-  let budgetScore = 10; // Neutral baseline when no budgets are configured
+  // Budget Discipline (up to 20 points, earned only when budgets are actively tracked)
+  let budgetScore = 0;
   if (budgets.length > 0) {
     const withinBudget = budgets.filter((b) => Number(b.spent || 0) <= Number(b.limit || 0)).length;
     budgetScore = Math.round((withinBudget / budgets.length) * 20);
@@ -53,7 +81,7 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
 
   const insights = [];
   if (income === 0 && expenses === 0) {
-    insights.push('Log your income and expenses to unlock personalized financial insights.');
+    insights.push('Log your income and expenses to calculate your savings rate.');
   } else if (savingsRate < 20) {
     insights.push(
       `Your current savings rate is ${savingsRate.toFixed(1)}%. Aim for at least 20% to accelerate wealth growth.`
@@ -70,17 +98,18 @@ function calculateFinancialHealth({ transactions = [], habits = [], goals = [], 
       `Over budget in ${exceededBudgets.map((b) => b.category).join(', ')}. Review recent category spending.`
     );
   } else if (budgets.length === 0) {
-    insights.push('Set monthly category budgets to catch overspending before it happens.');
+    insights.push('Set monthly category budgets to earn up to 20 budget discipline points.');
   }
 
   if (habits.length === 0) {
-    insights.push('Create a daily saving or expense-logging habit to build consistency.');
+    insights.push('Create a daily saving or expense-logging habit to earn up to 25 habit points.');
   }
   if (goals.length === 0) {
-    insights.push('Add a savings goal with a target deadline to keep your surplus purposeful.');
+    insights.push('Add a savings goal with a target deadline to earn up to 20 goal points.');
   }
 
   return {
+    hasData: true,
     score,
     grade,
     metrics: {
