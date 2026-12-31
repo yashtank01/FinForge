@@ -15,9 +15,11 @@ router.use(requireAuth);
 router.get('/summary', async (req, res, next) => {
   try {
     const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
+    const year = now.getUTCFullYear();
+    const monthIndex = now.getUTCMonth();
+    const month = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    const start = new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0, 0));
+    const end = new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0));
     const userObjectId = new mongoose.Types.ObjectId(req.user.id);
 
     const [transactions, habits, goals, budgets, monthlyExpenses] = await Promise.all([

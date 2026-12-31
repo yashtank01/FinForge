@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const cors = require('cors');
+const { securityHeaders, createRateLimiter } = require('./middleware/security');
 
 dotenv.config();
 
@@ -16,6 +17,8 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 const allowedOrigins = [
   'https://finforgeweb.vercel.app',
@@ -24,6 +27,7 @@ const allowedOrigins = [
   ...(process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim()) : []),
 ];
 
+app.use(securityHeaders);
 app.use(
   cors({
     origin(origin, callback) {
@@ -36,25 +40,43 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
+
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: 'Too many authentication attempts. Please try again in a few minutes.',
+});
+
+const aiLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: 'AI rate limit reached. Please try again shortly.',
+});
 
 app.get('/', (req, res) => {
   res.status(200).send('FinForge API is awake and running!');
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ message: 'FinForge Backend is live!' });
+  res.json({
+    message: 'FinForge Backend is live!',
+    aiProvider: process.env.GEMINI_API_KEY
+      ? 'gemini'
+      : process.env.OPENAI_API_KEY
+        ? 'openai'
+        : 'finforge-engine',
+  });
 });
 
 // Routes
-app.use('/api/auth', require('./routes/auth'));
+app.use('/api/auth', authLimiter, require('./routes/auth'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/habits', require('./routes/habits'));
 app.use('/api/goals', require('./routes/goals'));
 app.use('/api/budgets', require('./routes/budgets'));
 app.use('/api/analytics', require('./routes/analytics'));
-app.use('/api/admin', require('./routes/admin'));
-app.use('/api/feedback', require('./routes/feedback'));
+app.use('/api/ai', aiLimiter, require('./routes/ai'));
 
 // 404 handler for unknown API routes
 app.use('/api', (req, res) => {

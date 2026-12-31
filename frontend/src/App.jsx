@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Outlet } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Outlet, Navigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -12,8 +12,7 @@ const Habits = lazy(() => import('./pages/Habits'));
 const Goals = lazy(() => import('./pages/Goals'));
 const Budgets = lazy(() => import('./pages/Budgets'));
 const Analytics = lazy(() => import('./pages/Analytics'));
-const Support = lazy(() => import('./pages/Support'));
-const Admin = lazy(() => import('./pages/Admin'));
+const AICoach = lazy(() => import('./pages/AICoach'));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh] text-slate-500 font-medium">
@@ -75,14 +74,15 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/transactions" element={<Transactions />} />
-              <Route path="/habits" element={<Habits />} />
-              <Route path="/goals" element={<Goals />} />
               <Route path="/budgets" element={<Budgets />} />
               <Route path="/analytics" element={<Analytics />} />
-              <Route path="/support" element={<Support />} />
+              <Route path="/goals" element={<Goals />} />
+              <Route path="/habits" element={<Habits />} />
+              <Route path="/ai-coach" element={<AICoach />} />
             </Route>
-            <Route path="/admin" element={<Admin />} />
           </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </Router>

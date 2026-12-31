@@ -249,9 +249,17 @@ export default function Dashboard() {
             </div>
 
             <div className="lg:max-w-md w-full bg-slate-50 border border-slate-100 rounded-xl p-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                Smart Insights
-              </p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Smart Insights
+                </p>
+                <Link
+                  to="/ai-coach"
+                  className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+                >
+                  Ask AI Coach <ArrowRight size={13} />
+                </Link>
+              </div>
               <ul className="space-y-1.5 text-sm text-slate-600">
                 {healthSummary.insights.map((tip) => (
                   <li key={tip} className="flex items-start gap-2">

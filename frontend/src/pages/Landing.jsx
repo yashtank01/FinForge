@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, TrendingUp, Target, Activity, ArrowRight } from 'lucide-react';
+import { ShieldCheck, TrendingUp, PiggyBank, Sparkles, ArrowRight } from 'lucide-react';
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -62,6 +62,13 @@ export default function Landing() {
 
       {/* Hero Section */}
       <main className="flex-1 flex flex-col justify-center max-w-7xl mx-auto px-6 py-8 w-full text-center">
+        <div
+          className="inline-flex items-center gap-2 mx-auto mb-5 bg-emerald-100/80 text-emerald-700 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider opacity-0 animate-slide-up"
+          style={{ animationDelay: '0.15s' }}
+        >
+          <Sparkles size={14} /> AI-Powered Personal Finance Platform
+        </div>
+
         <h1
           className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-slate-900 tracking-tight mb-5 opacity-0 animate-slide-up"
           style={{ animationDelay: '0.2s' }}
@@ -77,8 +84,8 @@ export default function Landing() {
           className="text-base md:text-lg text-slate-500 max-w-2xl mx-auto mb-8 opacity-0 animate-slide-up"
           style={{ animationDelay: '0.3s' }}
         >
-          The ultimate platform to track your expenses, grow your wealth, and build unbreakable
-          financial habits. Stop guessing, start growing.
+          Track expenses with natural-language AI, enforce monthly category budgets, monitor your
+          Financial Health Score, and chat with an AI coach grounded in your real data.
         </p>
 
         <div
@@ -102,12 +109,12 @@ export default function Landing() {
             style={{ animationDelay: '0.6s' }}
           >
             <div className="bg-emerald-100 text-emerald-600 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 animate-float">
-              <Activity size={24} />
+              <Sparkles size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-2">Habit Tracking</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-2">AI Coach &amp; Quick-Fill</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Build daily streaks for saving and logging expenses. Turn financial discipline into a
-              game you actually want to play.
+              Log transactions from plain English and get personalized financial coaching backed by
+              your live balances, goals, and spending habits.
             </p>
           </div>
 
@@ -121,10 +128,10 @@ export default function Landing() {
             >
               <TrendingUp size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-2">Wealth Analytics</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-2">Wealth Analytics &amp; Score</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Visualize your net worth growth and monthly spending breakdowns with beautiful,
-              interactive charts.
+              Visualize net worth trajectories, category breakdowns, and a real-time 0–100
+              Financial Health Score.
             </p>
           </div>
 
@@ -136,12 +143,12 @@ export default function Landing() {
               className="bg-rose-100 text-rose-600 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 animate-float"
               style={{ animationDelay: '1s' }}
             >
-              <Target size={24} />
+              <PiggyBank size={24} />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-2">Savings Goals</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-2">Smart Budgets &amp; Goals</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              Set custom financial targets for emergencies or vacations, and watch your progress
-              bars fill up over time.
+              Set monthly category limits with overspend alerts, apply AI budget plans, and track
+              savings targets with deadlines.
             </p>
           </div>
         </div>

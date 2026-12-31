@@ -10,13 +10,13 @@ const MONTH_REGEX = /^\d{4}-\d{2}$/;
 
 function getCurrentMonthKey() {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function getMonthDateRange(monthKey) {
   const [year, month] = monthKey.split('-').map(Number);
-  const start = new Date(year, month - 1, 1, 0, 0, 0, 0);
-  const end = new Date(year, month, 1, 0, 0, 0, 0);
+  const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
   return { start, end };
 }
 
@@ -25,9 +25,10 @@ router.use(requireAuth);
 // Get budgets for a month enriched with real-time spent totals from MongoDB aggregation
 router.get('/', async (req, res, next) => {
   try {
-    const month = typeof req.query.month === 'string' && MONTH_REGEX.test(req.query.month)
-      ? req.query.month
-      : getCurrentMonthKey();
+    const month =
+      typeof req.query.month === 'string' && MONTH_REGEX.test(req.query.month)
+        ? req.query.month
+        : getCurrentMonthKey();
 
     const { start, end } = getMonthDateRange(month);
     const userObjectId = new mongoose.Types.ObjectId(req.user.id);
@@ -86,9 +87,10 @@ router.post('/', async (req, res, next) => {
   try {
     const category = typeof req.body.category === 'string' ? req.body.category.trim() : '';
     const limit = Number(req.body.limit);
-    const month = typeof req.body.month === 'string' && MONTH_REGEX.test(req.body.month)
-      ? req.body.month
-      : getCurrentMonthKey();
+    const month =
+      typeof req.body.month === 'string' && MONTH_REGEX.test(req.body.month)
+        ? req.body.month
+        : getCurrentMonthKey();
 
     if (!category) {
       return res.status(400).json({ message: 'Category is required' });
@@ -104,6 +106,30 @@ router.post('/', async (req, res, next) => {
     );
 
     return res.status(201).json(budget);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Update an existing budget limit by ID
+router.put('/:id', async (req, res, next) => {
+  try {
+    const limit = Number(req.body.limit);
+    if (!Number.isFinite(limit) || limit <= 0) {
+      return res.status(400).json({ message: 'Budget limit must be a positive number' });
+    }
+
+    const budget = await Budget.findById(req.params.id);
+    if (!budget) {
+      return res.status(404).json({ message: 'Budget not found' });
+    }
+    if (budget.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    budget.limit = limit;
+    await budget.save();
+    return res.json(budget);
   } catch (err) {
     return next(err);
   }

@@ -1,6 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PiggyBank, PlusCircle, Trash2, AlertTriangle, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  PiggyBank,
+  PlusCircle,
+  Trash2,
+  Pencil,
+  AlertTriangle,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Check,
+} from 'lucide-react';
 import { apiRequest } from '../lib/api';
 
 const BUDGET_CATEGORIES = [
@@ -25,6 +35,8 @@ export default function Budgets() {
   const [budgets, setBudgets] = useState([]);
   const [category, setCategory] = useState('Food');
   const [limit, setLimit] = useState('');
+  const [aiPlan, setAiPlan] = useState(null);
+  const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -87,11 +99,49 @@ export default function Budgets() {
     }
   };
 
+  const handleEditClick = (budget) => {
+    setCategory(budget.category);
+    setLimit(String(budget.limit));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this budget?')) return;
     setError('');
     try {
       await apiRequest(`/api/budgets/${id}`, { method: 'DELETE' });
+      await loadBudgets(month);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleGenerateAiPlan = async () => {
+    setError('');
+    setIsGeneratingPlan(true);
+    try {
+      const data = await apiRequest('/api/ai/budget-plan', { method: 'POST' });
+      setAiPlan(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsGeneratingPlan(false);
+    }
+  };
+
+  const handleApplyAiPlan = async () => {
+    if (!aiPlan?.recommendations?.length) return;
+    setError('');
+    try {
+      await Promise.all(
+        aiPlan.recommendations.map((rec) =>
+          apiRequest('/api/budgets', {
+            method: 'POST',
+            body: { category: rec.category, limit: rec.suggestedLimit, month },
+          })
+        )
+      );
+      setAiPlan(null);
       await loadBudgets(month);
     } catch (err) {
       setError(err.message);
@@ -108,19 +158,30 @@ export default function Budgets() {
         <div>
           <h1 className="text-3xl font-bold text-slate-800">Monthly Budgets</h1>
           <p className="text-slate-500 mt-1">
-            Set category spending caps and track live expenses automatically.
+            Set category spending caps, track live expenses, or generate an AI budget plan.
           </p>
         </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
-            Billing Month
-          </label>
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl py-2 px-4 text-slate-700 font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
-          />
+        <div className="flex items-end gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={handleGenerateAiPlan}
+            disabled={isGeneratingPlan}
+            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm transition-colors disabled:opacity-50"
+          >
+            <Sparkles size={16} className="text-emerald-400" />
+            {isGeneratingPlan ? 'Analyzing...' : 'AI Budget Plan'}
+          </button>
+          <div>
+            <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
+              Billing Month
+            </label>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="bg-white border border-slate-200 rounded-xl py-2 px-4 text-slate-700 font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
+            />
+          </div>
         </div>
       </div>
 
@@ -128,6 +189,47 @@ export default function Budgets() {
         <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
           <AlertCircle size={18} />
           <span>{error}</span>
+        </div>
+      )}
+
+      {aiPlan && (
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                <Sparkles size={18} className="text-emerald-600" /> AI Recommended Budgets ({month})
+              </h3>
+              <p className="text-sm text-slate-600 mt-0.5">{aiPlan.summary}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleApplyAiPlan}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
+              >
+                <Check size={16} /> Apply All
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiPlan(null)}
+                className="bg-white border border-slate-200 text-slate-600 text-sm font-semibold px-3 py-2 rounded-xl hover:bg-slate-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {aiPlan.recommendations.map((rec) => (
+              <div key={rec.category} className="bg-white p-4 rounded-xl border border-emerald-100">
+                <div className="flex justify-between items-center font-bold text-slate-800">
+                  <span>{rec.category}</span>
+                  <span className="text-emerald-600">₹{rec.suggestedLimit.toLocaleString()}</span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">{rec.reason}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -216,7 +318,7 @@ export default function Budgets() {
         <div className="text-slate-500 font-medium">Loading budgets...</div>
       ) : budgets.length === 0 ? (
         <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 shadow-sm">
-          No budgets set for {month}. Add a category limit above to start tracking overspend alerts.
+          No budgets set for {month}. Add a category limit above or click <strong>AI Budget Plan</strong>.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -249,14 +351,24 @@ export default function Budgets() {
                         <p className="text-xs text-slate-400">{budget.month}</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(budget._id)}
-                      aria-label={`Delete ${budget.category} budget`}
-                      className="text-slate-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditClick(budget)}
+                        aria-label={`Edit ${budget.category} budget`}
+                        className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(budget._id)}
+                        aria-label={`Delete ${budget.category} budget`}
+                        className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex justify-between text-sm font-medium mb-2">

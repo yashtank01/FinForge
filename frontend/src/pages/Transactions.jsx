@@ -10,6 +10,7 @@ import {
   Search,
   X,
   AlertCircle,
+  Sparkles,
 } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
 
@@ -64,6 +65,8 @@ export default function Transactions() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [monthFilter, setMonthFilter] = useState('');
+  const [aiInput, setAiInput] = useState('');
+  const [isParsingAi, setIsParsingAi] = useState(false);
   const [error, setError] = useState('');
 
   const loadTransactions = useCallback(async () => {
@@ -115,6 +118,34 @@ export default function Transactions() {
       date: getTodayDateString(),
     });
     setEditingId(null);
+  };
+
+  const handleAiParse = async (e) => {
+    e.preventDefault();
+    const trimmed = aiInput.trim();
+    if (!trimmed) return;
+    setError('');
+    setIsParsingAi(true);
+    try {
+      const data = await apiRequest('/api/ai/parse-transaction', {
+        method: 'POST',
+        body: { text: trimmed },
+      });
+      if (data.parsed) {
+        setForm({
+          title: data.parsed.title || '',
+          amount: data.parsed.amount ? String(data.parsed.amount) : '',
+          category: data.parsed.category || 'General',
+          type: data.parsed.type || 'expense',
+          date: data.parsed.date || getTodayDateString(),
+        });
+        setAiInput('');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsParsingAi(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -238,6 +269,28 @@ export default function Transactions() {
           <span>{error}</span>
         </div>
       )}
+
+      <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-sm">
+        <form onSubmit={handleAiParse} className="flex flex-col sm:flex-row gap-3 items-center">
+          <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm shrink-0">
+            <Sparkles size={18} /> AI Quick-Fill:
+          </div>
+          <input
+            type="text"
+            value={aiInput}
+            onChange={(e) => setAiInput(e.target.value)}
+            placeholder='Try "Spent 450 on Uber yesterday" or "Received 50000 freelance salary"'
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-4 text-sm text-white placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-emerald-400"
+          />
+          <button
+            type="submit"
+            disabled={isParsingAi || !aiInput.trim()}
+            className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-xl text-sm shrink-0 transition-colors disabled:opacity-50"
+          >
+            {isParsingAi ? 'Parsing...' : 'Parse'}
+          </button>
+        </form>
+      </div>
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">

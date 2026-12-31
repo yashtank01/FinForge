@@ -1,48 +1,47 @@
-# FinForge — Personal Finance, Budgeting & Habit Tracking Platform
+# FinForge — AI-Powered Personal Finance & Habit Platform
 
-FinForge is a full-stack MERN financial management application built to help users track cash flow, enforce monthly category budgets, build daily financial habits, monitor savings goals, and measure an overall **Financial Health Score (0–100)**.
+FinForge is a full-stack MERN personal finance application built with JWT authentication, MongoDB aggregation-powered budgeting, a 0–100 Financial Health Score engine, and an integrated **AI Financial Copilot** (supporting Google Gemini / OpenAI LLMs with a deterministic data-backed engine fallback).
 
 ---
 
 ## Key Features
 
-- **JWT Authentication & Role-Based Access Control (RBAC)**
-  - Secure registration & login with `bcryptjs` password hashing and signed JWTs (`Authorization: Bearer <token>`).
-  - Strict ownership enforcement on all user resources (`transactions`, `habits`, `goals`, `budgets`, `analytics`) and dedicated admin authorization for platform analytics & moderation.
+- **AI Financial Copilot (`/ai-coach`, `/transactions`, `/budgets`)**
+  - **AI Financial Coach**: Multi-turn chat grounded in live MongoDB balances, top spending categories, active budgets, goals, and Health Score.
+  - **AI Quick-Fill Transaction Parser**: Convert natural-language entries like `"Spent ₹450 on Uber yesterday"` into structured transaction fields with 1 click.
+  - **AI Budget Planner**: Analyze historical category spending and income to generate and apply monthly category caps automatically.
+- **Monthly Budgets & Overspend Alerts (`/budgets`)**
+  - Per-category monthly spending caps (`YYYY-MM`) computed against live expense totals using UTC-normalized MongoDB `$match` and `$group` aggregation pipelines.
+  - Real-time utilization bars (`On Track`, `Near Limit >= 80%`, `Over Budget >= 100%`) and Dashboard alert banners.
 - **Financial Health Score & Smart Insights (`/dashboard`)**
   - Server-side scoring engine (`0–100`) evaluating Savings Rate (`35`), Habit Consistency (`25`), Goal Progress (`20`), and Budget Adherence (`20`).
-  - Real-time budget overspend alerts, pending daily habit reminders, and personalized recommendations.
-- **Monthly Budgets with MongoDB Aggregation (`/budgets`)**
-  - Per-category monthly spending caps (`YYYY-MM`) computed against live expense totals using MongoDB `$match` and `$group` aggregation pipelines.
-  - Visual progress indicators (`On Track`, `Near Limit >= 80%`, `Over Budget >= 100%`).
 - **Full-Featured Transaction Ledger (`/transactions`)**
-  - Create, edit, and delete income, expense, and investment records with custom dates.
-  - Instant search, type/category/month filtering, filtered net cash flow calculation, and **CSV export**.
-- **Habit Streak Tracker & Savings Goals (`/habits`, `/goals`)**
-  - Daily/Weekly/Monthly financial habits with missed-day streak validation, `bestStreak` tracking, and inline editing.
-  - Savings goals with deadlines, quick deposit presets (`+₹500`, `+₹1,000`, `+₹5,000`), deposits/withdrawals, and target editing.
-- **Wealth Analytics & Admin Portal (`/analytics`, `/admin`)**
-  - Interactive `Recharts` visualizations: Net Worth Trajectory, Expense Breakdown by Category, and Monthly Cash Flow.
-  - Admin dashboard with user management, cascade deletion, and user feedback moderation.
+  - Create, edit, and delete income, expense, and investment records with custom dates, multi-criteria filtering, filtered net cash flow, and **CSV export**.
+- **Wealth Analytics, Goals & Habits (`/analytics`, `/goals`, `/habits`)**
+  - Interactive `Recharts` visualizations (Net Worth Trajectory, Expense Breakdown by Category, Monthly Cash Flow).
+  - Savings goals with deadlines, editing, and quick-deposit presets; daily/weekly/monthly habits with missed-day validation and `bestStreak` tracking.
+- **Industry-Grade Security & Hardening**
+  - JWT Bearer auth with strict per-user resource ownership checks, HTTP security headers, IP sliding-window rate limiting on `/api/auth` and `/api/ai`, and centralized error handling.
 
 ---
 
 ## Tech Stack
 
 - **Frontend**: React 19, Vite 8, React Router v7 (lazy-loaded code-split routes), Tailwind CSS v4, Recharts, Lucide Icons
-- **Backend**: Node.js, Express 5, Mongoose 9 (MongoDB), JSON Web Tokens (`jsonwebtoken`), `bcryptjs`
+- **Backend**: Node.js, Express 5, Mongoose 9 (MongoDB), `jsonwebtoken`, `bcryptjs`
+- **AI Integration**: Google Gemini API (`GEMINI_API_KEY`) / OpenAI API (`OPENAI_API_KEY`) + deterministic FinForge financial engine fallback
 - **Testing & Quality**: Node built-in test runner (`node --test`), ESLint 10
 
 ---
 
 ## Local Setup
 
-1. **Install dependencies** (root, backend, and frontend):
+1. **Install dependencies**:
    ```bash
    npm run install:all
    ```
 2. **Configure environment variables**:
-   - Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`.
+   - Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI` and `JWT_SECRET` (plus optional `GEMINI_API_KEY` or `OPENAI_API_KEY`).
    - Copy `frontend/.env.example` to `frontend/.env` (`VITE_API_URL=http://localhost:5000`).
 3. **Run development servers** (backend on `:5000`, frontend on `:5173`):
    ```bash
@@ -62,18 +61,3 @@ FinForge is a full-stack MERN financial management application built to help use
   npm --prefix frontend run lint
   npm --prefix frontend run build
   ```
-
----
-
-## Core API Endpoints
-
-| Area | Endpoints | Auth |
-| --- | --- | --- |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public |
-| Transactions | `GET/POST /api/transactions`, `PUT/DELETE /api/transactions/:id` | User JWT |
-| Budgets | `GET/POST /api/budgets`, `DELETE /api/budgets/:id` | User JWT |
-| Analytics | `GET /api/analytics/summary` | User JWT |
-| Habits | `GET/POST /api/habits`, `PUT /api/habits/:id`, `PUT /api/habits/:id/complete`, `DELETE /api/habits/:id` | User JWT |
-| Goals | `GET/POST /api/goals`, `PUT /api/goals/:id`, `PUT /api/goals/:id/add`, `DELETE /api/goals/:id` | User JWT |
-| Feedback | `POST /api/feedback`, `DELETE /api/feedback/:id` | User JWT / Admin |
-| Admin | `POST /api/admin/login`, `GET /api/admin/stats`, `DELETE /api/admin/users/:id` | Admin JWT |
