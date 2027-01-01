@@ -156,10 +156,12 @@ export default function Habits() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-slate-800">Financial Habits</h1>
-        <p className="text-slate-500 mt-1">Build discipline for saving and logging expenses.</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Financial Habits</h1>
+        <p className="text-slate-500 mt-1 text-sm sm:text-base">
+          Build discipline for saving and logging expenses.
+        </p>
       </div>
 
       {error && (
@@ -237,10 +239,10 @@ export default function Habits() {
             <div
               key={habit._id}
               style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
-              className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
+              className="animate-card-enter card-hover bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
             >
               <div>
-                <div className="flex justify-between items-start mb-4">
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-4">
                   <div className="bg-blue-100 text-blue-600 p-3 rounded-xl">
                     <Activity size={24} />
                   </div>

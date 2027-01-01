@@ -191,11 +191,11 @@ export default function Transactions() {
   }, 0);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800">Transactions</h1>
-          <p className="text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Transactions</h1>
+          <p className="text-slate-500 mt-1 text-sm sm:text-base">
             Log, edit, filter, and export your income, expenses, and investments.
           </p>
         </div>
@@ -203,7 +203,7 @@ export default function Transactions() {
           type="button"
           onClick={handleExportCsv}
           disabled={filteredTransactions.length === 0}
-          className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
+          className="w-full sm:w-auto justify-center bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
         >
           <Download size={18} /> Export CSV
         </button>
@@ -232,8 +232,8 @@ export default function Transactions() {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
-          <div className="md:col-span-2">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 items-end">
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
               Title
             </label>
@@ -356,11 +356,11 @@ export default function Transactions() {
           {filteredTransactions.map((t) => (
             <div
               key={t._id}
-              className="flex justify-between items-center p-4 border border-slate-100 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors gap-4"
+              className="flex justify-between items-center p-3.5 sm:p-4 border border-slate-100 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors gap-3"
             >
-              <div className="flex items-center gap-4 min-w-0">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                 <div
-                  className={`p-3 rounded-xl shrink-0 ${
+                  className={`p-2.5 sm:p-3 rounded-xl shrink-0 ${
                     t.type === 'income'
                       ? 'bg-emerald-100 text-emerald-600'
                       : t.type === 'investment'
@@ -372,14 +372,14 @@ export default function Transactions() {
                 </div>
                 <div className="min-w-0">
                   <h4 className="font-semibold text-slate-800 truncate">{t.title}</h4>
-                  <p className="text-xs text-slate-500 capitalize">
+                  <p className="text-xs text-slate-500 capitalize truncate">
                     {t.type} • {new Date(t.date).toLocaleDateString()}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                 <span
-                  className={`font-bold ${
+                  className={`font-bold text-sm sm:text-base ${
                     t.type === 'income'
                       ? 'text-emerald-600'
                       : t.type === 'investment'

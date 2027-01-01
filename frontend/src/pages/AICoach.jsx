@@ -91,7 +91,7 @@ export default function AICoach() {
   const [provider, setProvider] = useState('');
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
-  const bottomRef = useRef(null);
+  const chatContainerRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -118,7 +118,9 @@ export default function AICoach() {
   }, [navigate]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
   }, [messages, isLoading]);
 
   const askQuestion = async (questionText) => {
@@ -168,13 +170,13 @@ export default function AICoach() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-2">
-            <Sparkles className="text-emerald-500" size={28} /> AI Financial Coach
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2">
+            <Sparkles className="text-emerald-500 shrink-0" size={26} /> AI Financial Coach
           </h1>
-          <p className="text-slate-500 mt-1">
+          <p className="text-slate-500 mt-1 text-sm sm:text-base">
             Click any guided financial question below for insights grounded in your live FinForge data.
           </p>
         </div>
@@ -216,21 +218,24 @@ export default function AICoach() {
       )}
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
-        <div className="h-[380px] overflow-y-auto p-6 space-y-5">
+        <div
+          ref={chatContainerRef}
+          className="h-[46vh] min-h-[280px] max-h-[420px] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5"
+        >
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             return (
               <div
                 key={idx}
-                className={`animate-banner-in flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+                className={`animate-banner-in flex gap-2.5 sm:gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
               >
                 {!isUser && (
-                  <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                    <Bot size={20} />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Bot size={18} />
                   </div>
                 )}
                 <div
-                  className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm space-y-1.5 ${
+                  className={`max-w-[88%] sm:max-w-[82%] rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm space-y-1.5 ${
                     isUser
                       ? 'bg-slate-900 text-white rounded-br-sm'
                       : 'bg-slate-50 text-slate-700 border border-slate-100 rounded-bl-sm'
@@ -257,24 +262,23 @@ export default function AICoach() {
               </div>
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
 
-        <div className="p-5 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl space-y-3">
+        <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
             <MessageCircleQuestion size={15} className="text-emerald-600" />
             Choose a Financial Question
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {CURATED_QUESTIONS.map((item) => (
               <button
                 key={item.label}
                 type="button"
                 disabled={isLoading}
                 onClick={() => askQuestion(item.label)}
-                className="text-left bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl px-4 py-3 transition-all shadow-xs flex items-center justify-between gap-3 disabled:opacity-50 group"
+                className="text-left bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl px-3.5 sm:px-4 py-3 transition-all shadow-xs flex items-center justify-between gap-2.5 disabled:opacity-50 group"
               >
-                <span className="text-sm font-medium text-slate-700 group-hover:text-emerald-800">
+                <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-emerald-800">
                   {item.label}
                 </span>
                 <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 group-hover:bg-emerald-100 text-slate-500 group-hover:text-emerald-700 shrink-0">

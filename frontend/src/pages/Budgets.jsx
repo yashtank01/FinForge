@@ -146,25 +146,25 @@ export default function Budgets() {
   const remaining = displayLimit - displaySpent;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800">Monthly Budget</h1>
-          <p className="text-slate-500 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Monthly Budget</h1>
+          <p className="text-slate-500 mt-1 text-sm sm:text-base">
             Set your overall monthly spending limit and track expenses automatically.
           </p>
         </div>
-        <div className="flex items-end gap-3 flex-wrap">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 w-full sm:w-auto">
           <button
             type="button"
             onClick={handleGenerateAiPlan}
             disabled={isGeneratingPlan}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm transition-colors disabled:opacity-50"
+            className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm transition-colors disabled:opacity-50"
           >
             <Sparkles size={16} className="text-emerald-400" />
             {isGeneratingPlan ? 'Analyzing...' : 'AI Budget Suggestion'}
           </button>
-          <div>
+          <div className="w-full sm:w-auto">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
               Billing Month
             </label>
@@ -172,7 +172,7 @@ export default function Budgets() {
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl py-2 px-4 text-slate-700 font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
+              className="w-full sm:w-auto bg-white border border-slate-200 rounded-xl py-2 px-4 text-slate-700 font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
             />
           </div>
         </div>
@@ -252,8 +252,8 @@ export default function Budgets() {
           </p>
         </div>
       ) : (
-        <div className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-          <div className="flex justify-between items-start gap-4">
+        <div className="animate-card-enter card-hover bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
             <div className="flex items-center gap-3">
               <div
                 className={`p-3 rounded-xl ${

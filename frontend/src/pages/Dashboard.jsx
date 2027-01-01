@@ -135,9 +135,9 @@ export default function Dashboard() {
   }, [pendingHabitsCount, budgetAlerts.length]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
+    <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-slate-800">Financial Overview</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Financial Overview</h1>
         <p className="text-slate-500 mt-1">
           Welcome back, <span className="font-semibold text-emerald-600">{user?.name}</span>! Here is
           your real-time financial health.
@@ -201,7 +201,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
@@ -271,12 +271,12 @@ export default function Dashboard() {
       </div>
 
       {healthSummary && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex items-center gap-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
               <ScoreRing score={healthSummary.score} hasData={healthSummary.hasData !== false} />
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-center sm:justify-start gap-2">
                   <Sparkles size={18} className="text-emerald-500" />
                   <h3 className="text-lg font-bold text-slate-800">Financial Health Score</h3>
                 </div>
@@ -288,7 +288,7 @@ export default function Dashboard() {
                     {healthSummary.metrics.savingsRate}%
                   </span>
                 </p>
-                <div className="flex flex-wrap gap-2 mt-3 text-xs font-semibold">
+                <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3 text-xs font-semibold">
                   <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
                     Savings {healthSummary.breakdown.savingsScore}/30
                   </span>
@@ -356,11 +356,11 @@ export default function Dashboard() {
             {transactions.slice(0, 5).map((t) => (
               <div
                 key={t._id}
-                className="flex justify-between items-center p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors"
+                className="flex justify-between items-center gap-3 p-3.5 sm:p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors"
               >
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   <div
-                    className={`p-3 rounded-xl ${
+                    className={`p-2.5 sm:p-3 rounded-xl shrink-0 ${
                       t.type === 'income'
                         ? 'bg-emerald-100 text-emerald-600'
                         : t.type === 'investment'
@@ -370,16 +370,16 @@ export default function Dashboard() {
                   >
                     {t.type === 'income' ? <TrendingUp size={20} /> : <TrendingDown size={20} />}
                   </div>
-                  <div>
-                    <h4 className="font-semibold text-slate-800">{t.title}</h4>
-                    <p className="text-xs text-slate-500">
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-slate-800 truncate">{t.title}</h4>
+                    <p className="text-xs text-slate-500 truncate">
                       {t.category} • {new Date(t.date).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
 
                 <span
-                  className={`font-bold ${
+                  className={`font-bold shrink-0 text-sm sm:text-base ${
                     t.type === 'income'
                       ? 'text-emerald-600'
                       : t.type === 'investment'

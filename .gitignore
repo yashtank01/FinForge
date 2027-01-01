@@ -2,4 +2,6 @@ node_modules/
 .env
 .env.local
 *.log
+*.mp4
+demo-videos/
 .DS_Store

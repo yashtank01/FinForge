@@ -217,10 +217,10 @@ export default function Goals() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-slate-800">Savings Goals</h1>
-        <p className="text-slate-500 mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Savings Goals</h1>
+        <p className="text-slate-500 mt-1 text-sm sm:text-base">
           Set financial targets, track live deadline countdowns, and monitor daily savings pace.
         </p>
       </div>
@@ -248,7 +248,7 @@ export default function Goals() {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
               Goal Name
@@ -312,13 +312,13 @@ export default function Goals() {
               className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
             >
               <div>
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-rose-100 text-rose-600 p-3 rounded-xl">
-                      <Target size={24} />
+                <div className="flex flex-wrap justify-between items-start gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="bg-rose-100 text-rose-600 p-2.5 sm:p-3 rounded-xl shrink-0">
+                      <Target size={22} />
                     </div>
-                    <div>
-                      <h3 className="text-xl font-bold text-slate-800">{goal.title}</h3>
+                    <div className="min-w-0">
+                      <h3 className="text-lg sm:text-xl font-bold text-slate-800 truncate">{goal.title}</h3>
                       {goal.deadline && (
                         <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
                           <Calendar size={12} /> Target: {goal.deadline}

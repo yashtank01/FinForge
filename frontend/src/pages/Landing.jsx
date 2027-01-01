@@ -5,7 +5,7 @@ export default function Landing() {
   const navigate = useNavigate();
 
   return (
-    <div className="relative min-h-screen bg-slate-50 font-sans selection:bg-emerald-200 overflow-x-hidden flex flex-col">
+    <div className="relative min-h-screen bg-slate-50 font-sans selection:bg-emerald-200 overflow-x-clip flex flex-col">
       <style>
         {`
           @keyframes slideUpFade {
@@ -54,7 +54,7 @@ export default function Landing() {
         <button
           type="button"
           onClick={() => navigate('/auth')}
-          className="text-emerald-600 font-semibold border-2 border-emerald-500 hover:bg-emerald-50 px-6 py-2 rounded-xl transition-all duration-300 shadow-sm hover:shadow-emerald-500/20"
+          className="text-emerald-600 font-semibold border-2 border-emerald-500 hover:bg-emerald-50 px-4 sm:px-6 py-2 rounded-xl text-sm sm:text-base transition-all duration-300 shadow-sm hover:shadow-emerald-500/20"
         >
           Sign In
         </button>
@@ -95,7 +95,7 @@ export default function Landing() {
           <button
             type="button"
             onClick={() => navigate('/auth', { state: { isSignup: true } })}
-            className="group flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-8 py-3.5 rounded-full font-bold text-lg transition-all duration-300 hover:shadow-xl hover:shadow-emerald-500/30 hover:-translate-y-1"
+            className="w-full sm:w-auto justify-center group flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-7 sm:px-8 py-3.5 rounded-full font-bold text-base sm:text-lg transition-all duration-300 hover:shadow-xl hover:shadow-emerald-500/30 hover:-translate-y-1"
           >
             Start Building Free
             <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />

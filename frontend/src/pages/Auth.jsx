@@ -106,7 +106,7 @@ export default function Auth() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="animate-card-enter bg-white border border-slate-200 rounded-2xl p-8 w-full max-w-md shadow-sm">
+      <div className="animate-card-enter bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-sm">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-100 text-emerald-600 rounded-2xl mb-3">
             <ShieldCheck size={32} />

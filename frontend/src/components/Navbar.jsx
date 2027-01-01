@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { clearUserSession, getStoredUser } from '../lib/api';
 
-export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
+export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onNavigate }) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = getStoredUser();
@@ -45,6 +45,7 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
         {isSidebarOpen && (
           <Link
             to="/dashboard"
+            onClick={onNavigate}
             className="flex items-center gap-2 text-emerald-400 font-bold text-xl tracking-tight"
           >
             <ShieldCheck size={24} /> FinForge
@@ -69,6 +70,7 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
             <Link
               key={link.name}
               to={link.path}
+              onClick={onNavigate}
               className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-colors ${
                 isActive ? 'bg-emerald-500 text-white' : 'hover:bg-slate-800 hover:text-slate-100'
               } ${!isSidebarOpen && 'justify-center'}`}
