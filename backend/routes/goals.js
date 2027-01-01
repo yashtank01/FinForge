@@ -121,6 +121,17 @@ router.put('/:id/add', async (req, res, next) => {
       return res.status(403).json({ message: 'Forbidden' });
     }
 
+    if (amount < 0) {
+      if (goal.currentAmount <= 0) {
+        return res.status(400).json({ message: 'No saved funds available to withdraw.' });
+      }
+      if (Math.abs(amount) > goal.currentAmount) {
+        return res.status(400).json({
+          message: `Cannot withdraw ₹${Math.abs(amount).toLocaleString()} — only ₹${goal.currentAmount.toLocaleString()} saved.`,
+        });
+      }
+    }
+
     goal.currentAmount = Math.max(0, goal.currentAmount + amount);
     await goal.save();
     return res.json(goal);

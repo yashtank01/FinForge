@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Outlet, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -22,6 +22,7 @@ const PageFallback = () => (
 
 const DashboardLayout = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const location = useLocation();
 
   return (
     <div className="flex min-h-screen bg-slate-100 font-sans">
@@ -32,7 +33,7 @@ const DashboardLayout = () => {
           type="button"
           aria-label="Close sidebar overlay"
           onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 bg-slate-900/40 z-40 md:hidden"
+          className="fixed inset-0 bg-slate-900/40 z-40 md:hidden transition-opacity"
         />
       )}
 
@@ -54,7 +55,7 @@ const DashboardLayout = () => {
           <div className="w-9" />
         </div>
 
-        <div className="p-4 sm:p-8">
+        <div key={location.pathname} className="p-4 sm:p-8 animate-page-enter">
           <Outlet />
         </div>
       </main>

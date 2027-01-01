@@ -1,16 +1,78 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Target, PlusCircle, Trash2, Calendar, Pencil, X, AlertCircle } from 'lucide-react';
+import { Target, PlusCircle, Trash2, Calendar, Pencil, X, AlertCircle, Clock } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
 
 const QUICK_PRESETS = [500, 1000, 5000];
 
+function getDefaultDeadline() {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + 90);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+    dt.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function getDeadlineStatus(goal) {
+  const remaining = Math.max(0, Number(goal.targetAmount || 0) - Number(goal.currentAmount || 0));
+  if (remaining === 0) {
+    return {
+      label: 'Goal Reached!',
+      pace: '100% funded',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
+
+  if (!goal.deadline || !/^\d{4}-\d{2}-\d{2}$/.test(goal.deadline)) {
+    return null;
+  }
+
+  const [y, m, d] = goal.deadline.split('-').map(Number);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineDate = new Date(y, m - 1, d);
+  const daysLeft = Math.round((deadlineDate.getTime() - today.getTime()) / 86400000);
+
+  if (daysLeft < 0) {
+    const overdueDays = Math.abs(daysLeft);
+    return {
+      label: `Overdue by ${overdueDays} ${overdueDays === 1 ? 'day' : 'days'}`,
+      pace: `₹${remaining.toLocaleString()} left`,
+      badgeClass: 'bg-red-50 text-red-600 border-red-200',
+    };
+  }
+
+  if (daysLeft === 0) {
+    return {
+      label: 'Due Today',
+      pace: `₹${remaining.toLocaleString()} remaining`,
+      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    };
+  }
+
+  const paceText =
+    daysLeft >= 60
+      ? `~₹${Math.ceil(remaining / (daysLeft / 30)).toLocaleString()}/mo needed`
+      : `₹${Math.ceil(remaining / daysLeft).toLocaleString()}/day needed`;
+
+  return {
+    label: `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`,
+    pace: paceText,
+    badgeClass: daysLeft <= 7 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200',
+  };
+}
+
 export default function Goals() {
   const navigate = useNavigate();
   const [goals, setGoals] = useState(() => readSessionJson('cached_goals', []));
-  const [form, setForm] = useState({ title: '', targetAmount: '', deadline: '2026-12-31' });
+  const [form, setForm] = useState(() => ({
+    title: '',
+    targetAmount: '',
+    deadline: getDefaultDeadline(),
+  }));
   const [editingGoalId, setEditingGoalId] = useState(null);
   const [customAmounts, setCustomAmounts] = useState({});
+  const [cardErrors, setCardErrors] = useState({});
   const [error, setError] = useState('');
 
   const loadGoals = useCallback(async () => {
@@ -52,7 +114,7 @@ export default function Goals() {
   }, [navigate]);
 
   const resetForm = () => {
-    setForm({ title: '', targetAmount: '', deadline: '2026-12-31' });
+    setForm({ title: '', targetAmount: '', deadline: getDefaultDeadline() });
     setEditingGoalId(null);
   };
 
@@ -84,38 +146,62 @@ export default function Goals() {
     setForm({
       title: goal.title,
       targetAmount: String(goal.targetAmount),
-      deadline: goal.deadline || '2026-12-31',
+      deadline: goal.deadline || getDefaultDeadline(),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAdjustFunds = async (goalId, delta) => {
+  const handleAdjustFunds = async (goal, delta) => {
     const parsed = Number(delta);
     if (!Number.isFinite(parsed) || parsed === 0) {
-      setError('Enter a valid positive amount to add or withdraw.');
+      setCardErrors((prev) => ({
+        ...prev,
+        [goal._id]: 'Enter a positive amount to add or withdraw.',
+      }));
       return;
+    }
+
+    if (parsed < 0) {
+      if (goal.currentAmount <= 0) {
+        setCardErrors((prev) => ({
+          ...prev,
+          [goal._id]: 'No saved balance to withdraw.',
+        }));
+        return;
+      }
+      if (Math.abs(parsed) > goal.currentAmount) {
+        setCardErrors((prev) => ({
+          ...prev,
+          [goal._id]: `Only ₹${goal.currentAmount.toLocaleString()} saved — cannot withdraw ₹${Math.abs(parsed).toLocaleString()}.`,
+        }));
+        return;
+      }
     }
 
     setError('');
+    setCardErrors((prev) => ({ ...prev, [goal._id]: '' }));
     try {
-      await apiRequest(`/api/goals/${goalId}/add`, {
+      await apiRequest(`/api/goals/${goal._id}/add`, {
         method: 'PUT',
         body: { amount: parsed },
       });
-      setCustomAmounts((prev) => ({ ...prev, [goalId]: '' }));
+      setCustomAmounts((prev) => ({ ...prev, [goal._id]: '' }));
       await loadGoals();
     } catch (err) {
-      setError(err.message);
+      setCardErrors((prev) => ({ ...prev, [goal._id]: err.message }));
     }
   };
 
-  const handleCustomAdjust = (goalId, sign) => {
-    const parsed = Number(customAmounts[goalId]);
+  const handleCustomAdjust = (goal, sign) => {
+    const parsed = Number(customAmounts[goal._id]);
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      setError('Enter a positive amount to add or withdraw.');
+      setCardErrors((prev) => ({
+        ...prev,
+        [goal._id]: 'Enter a positive amount first, then click Add or Withdraw.',
+      }));
       return;
     }
-    handleAdjustFunds(goalId, sign * parsed);
+    handleAdjustFunds(goal, sign * parsed);
   };
 
   const handleDelete = async (goalId) => {
@@ -134,11 +220,13 @@ export default function Goals() {
     <div className="max-w-5xl mx-auto space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-slate-800">Savings Goals</h1>
-        <p className="text-slate-500 mt-1">Set financial targets and watch your progress.</p>
+        <p className="text-slate-500 mt-1">
+          Set financial targets, track live deadline countdowns, and monitor daily savings pace.
+        </p>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+        <div className="animate-banner-in flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
           <AlertCircle size={18} />
           <span>{error}</span>
         </div>
@@ -203,7 +291,7 @@ export default function Goals() {
           </div>
           <button
             type="submit"
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-colors"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-semibold py-2.5 rounded-xl flex justify-center items-center gap-2 transition-all"
           >
             <PlusCircle size={18} /> {editingGoalId ? 'Update Goal' : 'Add Goal'}
           </button>
@@ -212,17 +300,19 @@ export default function Goals() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {goals.length === 0 && <p className="text-slate-500 col-span-full">No goals set yet.</p>}
-        {goals.map((goal) => {
+        {goals.map((goal, idx) => {
           const progress = Math.min((goal.currentAmount / goal.targetAmount) * 100, 100).toFixed(1);
           const customValue = customAmounts[goal._id] || '';
+          const deadlineInfo = getDeadlineStatus(goal);
 
           return (
             <div
               key={goal._id}
-              className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
+              style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
+              className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
             >
               <div>
-                <div className="flex justify-between items-start mb-4">
+                <div className="flex justify-between items-start mb-3">
                   <div className="flex items-center gap-3">
                     <div className="bg-rose-100 text-rose-600 p-3 rounded-xl">
                       <Target size={24} />
@@ -258,6 +348,18 @@ export default function Goals() {
                     </button>
                   </div>
                 </div>
+
+                {deadlineInfo && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${deadlineInfo.badgeClass}`}
+                    >
+                      <Clock size={12} /> {deadlineInfo.label}
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">{deadlineInfo.pace}</span>
+                  </div>
+                )}
+
                 <div className="mt-4">
                   <div className="flex justify-between text-sm font-medium mb-2">
                     <span className="text-slate-500">
@@ -267,9 +369,9 @@ export default function Goals() {
                       Target: ₹{goal.targetAmount.toLocaleString()}
                     </span>
                   </div>
-                  <div className="w-full bg-slate-100 rounded-full h-3">
+                  <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
                     <div
-                      className="bg-emerald-500 h-3 rounded-full transition-all duration-1000"
+                      className="bg-emerald-500 h-3 rounded-full transition-all duration-700 ease-out"
                       style={{ width: `${progress}%` }}
                     ></div>
                   </div>
@@ -282,12 +384,30 @@ export default function Goals() {
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => handleAdjustFunds(goal._id, preset)}
-                      className="text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-lg transition-colors"
+                      onClick={() => handleAdjustFunds(goal, preset)}
+                      className="text-xs font-semibold bg-slate-100 hover:bg-emerald-50 active:scale-95 text-slate-600 hover:text-emerald-700 px-2.5 py-1 rounded-lg transition-all"
                     >
                       +₹{preset.toLocaleString()}
                     </button>
                   ))}
+                  {goal.currentAmount >= 500 && (
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustFunds(goal, -500)}
+                      className="text-xs font-semibold bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 px-2.5 py-1 rounded-lg transition-all"
+                    >
+                      -₹500
+                    </button>
+                  )}
+                  {goal.currentAmount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustFunds(goal, -goal.currentAmount)}
+                      className="text-xs font-semibold bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 px-2.5 py-1 rounded-lg transition-all"
+                    >
+                      Withdraw All
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex gap-2">
@@ -297,26 +417,36 @@ export default function Goals() {
                     step="any"
                     placeholder="Amount ₹"
                     value={customValue}
-                    onChange={(e) =>
-                      setCustomAmounts({ ...customAmounts, [goal._id]: e.target.value })
-                    }
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"
+                    onChange={(e) => {
+                      setCustomAmounts({ ...customAmounts, [goal._id]: e.target.value });
+                      if (cardErrors[goal._id]) {
+                        setCardErrors((prev) => ({ ...prev, [goal._id]: '' }));
+                      }
+                    }}
+                    className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"
                   />
                   <button
                     type="button"
-                    onClick={() => handleCustomAdjust(goal._id, 1)}
-                    className="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+                    onClick={() => handleCustomAdjust(goal, 1)}
+                    className="shrink-0 bg-emerald-100 hover:bg-emerald-200 active:scale-95 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition-all"
                   >
                     Add
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleCustomAdjust(goal._id, -1)}
-                    className="bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
+                    disabled={goal.currentAmount <= 0}
+                    onClick={() => handleCustomAdjust(goal, -1)}
+                    className="shrink-0 bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 text-sm font-semibold px-3 py-2 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Withdraw
                   </button>
                 </div>
+
+                {cardErrors[goal._id] && (
+                  <p className="animate-banner-in text-xs font-medium text-red-600">
+                    {cardErrors[goal._id]}
+                  </p>
+                )}
               </div>
             </div>
           );

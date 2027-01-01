@@ -9,6 +9,7 @@ const {
   isPreviousPeriod,
   getAlreadyCompletedMessage,
 } = require('../utils/habitPeriod');
+const { validateEmailAddress } = require('../utils/emailValidator');
 const { requireAuth } = require('../middleware/auth');
 const { securityHeaders, createRateLimiter } = require('../middleware/security');
 const {
@@ -274,4 +275,26 @@ test('habitPeriod validates Daily, Weekly, and Monthly periods accurately', () =
   assert.equal(isPreviousPeriod(novMid, 'Monthly', thursday), true);
   assert.equal(getAlreadyCompletedMessage('Weekly'), 'Habit already completed this week!');
   assert.equal(getAlreadyCompletedMessage('Monthly'), 'Habit already completed this month!');
+});
+
+test('validateEmailAddress discards fake/placeholder/typo emails and accepts real ones', async () => {
+  const fakeEmail = await validateEmailAddress('abc@email.com', { skipDns: true });
+  assert.equal(fakeEmail.valid, false);
+
+  const exampleEmail = await validateEmailAddress('john@example.com', { skipDns: true });
+  assert.equal(exampleEmail.valid, false);
+
+  const disposableEmail = await validateEmailAddress('user123@mailinator.com', { skipDns: true });
+  assert.equal(disposableEmail.valid, false);
+
+  const typoEmail = await validateEmailAddress('yash@gmial.com', { skipDns: true });
+  assert.equal(typoEmail.valid, false);
+  assert.ok(typoEmail.message.includes('gmail.com'));
+
+  const placeholderLocal = await validateEmailAddress('fake@gmail.com', { skipDns: true });
+  assert.equal(placeholderLocal.valid, false);
+
+  const realEmail = await validateEmailAddress('yashtank@gmail.com', { skipDns: true });
+  assert.equal(realEmail.valid, true);
+  assert.equal(realEmail.email, 'yashtank@gmail.com');
 });

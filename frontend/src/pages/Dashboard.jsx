@@ -151,7 +151,7 @@ export default function Dashboard() {
         )}
 
         {showHabitAlert && pendingHabitsCount > 0 && (
-          <div className="mt-4 flex items-center justify-between gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl shadow-sm">
+          <div className="animate-banner-in mt-4 flex items-center justify-between gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl shadow-sm">
             <div className="flex items-center gap-3">
               <Bell size={20} className="text-blue-500 shrink-0" />
               <span className="font-medium text-sm">
@@ -171,7 +171,7 @@ export default function Dashboard() {
         )}
 
         {showBudgetAlert && budgetAlerts.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl shadow-sm">
+          <div className="animate-banner-in mt-3 flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl shadow-sm">
             <div className="flex items-center gap-2 text-sm font-medium">
               <AlertTriangle size={18} className="text-amber-600 shrink-0" />
               <span>
@@ -202,7 +202,10 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div
+          style={{ animationDelay: '0ms' }}
+          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+        >
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-medium text-slate-500">Total Net Worth</p>
@@ -219,7 +222,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div
+          style={{ animationDelay: '60ms' }}
+          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+        >
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-medium text-slate-500">Total Income</p>
@@ -231,7 +237,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div
+          style={{ animationDelay: '120ms' }}
+          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+        >
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-medium text-slate-500">Total Expenses</p>
@@ -243,7 +252,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div
+          style={{ animationDelay: '180ms' }}
+          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+        >
           <div className="flex justify-between items-start">
             <div>
               <p className="text-sm font-medium text-slate-500">Total Investments</p>

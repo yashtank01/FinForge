@@ -2,10 +2,9 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { validateEmailAddress } = require('../utils/emailValidator');
 
 const router = express.Router();
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function signUserToken(user) {
   return jwt.sign(
@@ -19,15 +18,18 @@ function signUserToken(user) {
 router.post('/register', async (req, res, next) => {
   try {
     const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
 
     if (!name || name.length < 2) {
       return res.status(400).json({ message: 'Name must be at least 2 characters' });
     }
-    if (!EMAIL_REGEX.test(email)) {
-      return res.status(400).json({ message: 'Please provide a valid email address' });
+
+    const emailCheck = await validateEmailAddress(req.body.email);
+    if (!emailCheck.valid) {
+      return res.status(400).json({ message: emailCheck.message });
     }
+    const email = emailCheck.email;
+
     if (password.length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' });
     }
@@ -56,14 +58,17 @@ router.post('/register', async (req, res, next) => {
 // Login Existing User
 router.post('/login', async (req, res, next) => {
   try {
-    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const emailCheck = await validateEmailAddress(req.body.email);
 
-    if (!email || !password) {
+    if (!emailCheck.valid) {
+      return res.status(400).json({ message: emailCheck.message });
+    }
+    if (!password) {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: emailCheck.email });
     if (!user) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }

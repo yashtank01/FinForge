@@ -11,6 +11,59 @@ import {
 } from 'lucide-react';
 import { apiRequest, clearUserSession } from '../lib/api';
 
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  'email.com',
+  'example.com',
+  'example.org',
+  'example.net',
+  'test.com',
+  'testing.com',
+  'fake.com',
+  'dummy.com',
+  'invalid.com',
+  'abc.com',
+  'xyz.com',
+  'sample.com',
+  'mailinator.com',
+  'tempmail.com',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'yopmail.com',
+  'throwaway.email',
+  'trashmail.com',
+]);
+
+const FAKE_LOCAL_PARTS = new Set([
+  'abc',
+  'abcd',
+  'xyz',
+  'fake',
+  'dummy',
+  'asdf',
+  'qwerty',
+  '1234',
+  '12345',
+  '123456',
+  'noemail',
+  'none',
+  'null',
+]);
+
+function checkClientEmail(rawEmail) {
+  const email = rawEmail.trim().toLowerCase();
+  const [localPart, domain] = email.split('@');
+  if (!localPart || !domain || !domain.includes('.')) {
+    return 'Please provide a valid email address.';
+  }
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    return 'Placeholder or disposable email domains (like email.com) are not allowed.';
+  }
+  if (FAKE_LOCAL_PARTS.has(localPart)) {
+    return 'Please enter your real email address instead of a placeholder.';
+  }
+  return '';
+}
+
 export default function Auth() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,6 +79,13 @@ export default function Auth() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const emailError = checkClientEmail(email);
+    if (emailError) {
+      setError(emailError);
+      return;
+    }
+
     setIsLoading(true);
 
     const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
@@ -46,7 +106,7 @@ export default function Auth() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 w-full max-w-md shadow-sm">
+      <div className="animate-card-enter bg-white border border-slate-200 rounded-2xl p-8 w-full max-w-md shadow-sm">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-100 text-emerald-600 rounded-2xl mb-3">
             <ShieldCheck size={32} />

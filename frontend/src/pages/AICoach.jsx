@@ -220,7 +220,10 @@ export default function AICoach() {
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             return (
-              <div key={idx} className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
+              <div
+                key={idx}
+                className={`animate-banner-in flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+              >
                 {!isUser && (
                   <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                     <Bot size={20} />

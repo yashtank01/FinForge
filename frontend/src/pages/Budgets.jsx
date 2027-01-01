@@ -186,7 +186,7 @@ export default function Budgets() {
       )}
 
       {aiPlan && (
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="animate-banner-in bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
               <Sparkles size={18} className="text-emerald-600" /> AI Recommended Monthly Cap:{' '}
@@ -252,7 +252,7 @@ export default function Budgets() {
           </p>
         </div>
       ) : (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+        <div className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
           <div className="flex justify-between items-start gap-4">
             <div className="flex items-center gap-3">
               <div

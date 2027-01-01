@@ -228,7 +228,7 @@ export default function Habits() {
             No habits created yet. Start building discipline today!
           </p>
         )}
-        {habits.map((habit) => {
+        {habits.map((habit, idx) => {
           const frequency = habit.frequency || 'Daily';
           const isCompletedPeriod = isCompletedForFrequency(habit);
           const bestStreak = Math.max(habit.bestStreak || 0, habit.streak || 0);
@@ -236,7 +236,8 @@ export default function Habits() {
           return (
             <div
               key={habit._id}
-              className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+              style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
+              className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between"
             >
               <div>
                 <div className="flex justify-between items-start mb-4">
