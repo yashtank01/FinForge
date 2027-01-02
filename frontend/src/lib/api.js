@@ -9,7 +9,26 @@ const defaultBaseUrl = isLocalHost
 const rawBaseUrl = import.meta.env.VITE_API_URL || defaultBaseUrl;
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 
-const CACHE_KEYS = ['cached_trans', 'cached_habits', 'cached_goals', 'cached_coach_chat'];
+const CACHE_KEYS = [
+  'cached_trans',
+  'cached_habits',
+  'cached_goals',
+  'cached_coach_chat',
+  'cached_health_summary',
+];
+
+export function isTutorialCompleted(userId) {
+  if (!userId || typeof window === 'undefined') return true;
+  return localStorage.getItem(`finforge_tutorial_done_${userId}`) === '1';
+}
+
+export function markTutorialCompleted(userId) {
+  if (typeof window === 'undefined') return;
+  if (userId) {
+    localStorage.setItem(`finforge_tutorial_done_${userId}`, '1');
+  }
+  sessionStorage.removeItem('pending_onboarding_user');
+}
 
 /**
  * Removes user auth credentials and cached user data from sessionStorage.
@@ -17,6 +36,7 @@ const CACHE_KEYS = ['cached_trans', 'cached_habits', 'cached_goals', 'cached_coa
 export function clearUserSession() {
   sessionStorage.removeItem('token');
   sessionStorage.removeItem('user');
+  sessionStorage.removeItem('pending_onboarding_user');
   CACHE_KEYS.forEach((key) => sessionStorage.removeItem(key));
 }
 

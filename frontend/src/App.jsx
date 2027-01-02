@@ -1,9 +1,16 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet, Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
-import { ShieldCheck, LogOut } from 'lucide-react';
+import { ShieldCheck, LogOut, HelpCircle } from 'lucide-react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
-import { clearUserSession, getStoredUser } from './lib/api';
+import OnboardingTutorial from './components/OnboardingTutorial';
+import {
+  apiRequest,
+  clearUserSession,
+  getStoredUser,
+  isTutorialCompleted,
+  markTutorialCompleted,
+} from './lib/api';
 import { NAV_LINKS } from './lib/navigation';
 
 const Landing = lazy(() => import('./pages/Landing'));
@@ -27,6 +34,41 @@ const DashboardLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const user = getStoredUser();
+  const userId = user?.id;
+
+  const [showTutorial, setShowTutorial] = useState(() => {
+    if (!userId) return false;
+    return sessionStorage.getItem('pending_onboarding_user') === userId;
+  });
+
+  useEffect(() => {
+    if (!userId || isTutorialCompleted(userId)) return;
+    if (sessionStorage.getItem('pending_onboarding_user') === userId) return;
+
+    let isMounted = true;
+    apiRequest('/api/analytics/summary')
+      .then((summary) => {
+        if (isMounted && summary?.hasData === false) {
+          setShowTutorial(true);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [userId]);
+
+  const handleCloseTutorial = () => {
+    markTutorialCompleted(userId);
+    setShowTutorial(false);
+  };
+
+  const handleTutorialNavigate = (targetPath) => {
+    markTutorialCompleted(userId);
+    setShowTutorial(false);
+    navigate(targetPath);
+  };
 
   const handleMobileLogout = () => {
     clearUserSession();
@@ -38,6 +80,7 @@ const DashboardLayout = () => {
       <Navbar
         isSidebarOpen={isSidebarOpen}
         setIsSidebarOpen={setIsSidebarOpen}
+        onOpenTutorial={() => setShowTutorial(true)}
       />
 
       <main
@@ -52,17 +95,25 @@ const DashboardLayout = () => {
             </span>
             <span className="tracking-tight">FinForge</span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {user?.name && (
               <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-full">
                 <span className="w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center uppercase">
                   {user.name.trim().charAt(0)}
                 </span>
-                <span className="text-xs font-semibold text-slate-700 max-w-[90px] truncate">
+                <span className="text-xs font-semibold text-slate-700 max-w-[76px] truncate">
                   {user.name.split(' ')[0]}
                 </span>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => setShowTutorial(true)}
+              aria-label="Open app tutorial"
+              className="pressable p-1.5 rounded-full text-slate-600 bg-slate-50 border border-slate-200 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200"
+            >
+              <HelpCircle size={15} />
+            </button>
             <button
               type="button"
               onClick={handleMobileLogout}
@@ -79,6 +130,14 @@ const DashboardLayout = () => {
           <Outlet />
         </div>
       </main>
+
+      {showTutorial && (
+        <OnboardingTutorial
+          userName={user?.name}
+          onClose={handleCloseTutorial}
+          onNavigateTarget={handleTutorialNavigate}
+        />
+      )}
 
       {/* Mobile Bottom Navigation Bar */}
       <nav

@@ -96,6 +96,10 @@ export default function Auth() {
       clearUserSession();
       sessionStorage.setItem('token', data.token);
       sessionStorage.setItem('user', JSON.stringify(data.user));
+      if (!isLogin && data.user?.id) {
+        localStorage.removeItem(`finforge_tutorial_done_${data.user.id}`);
+        sessionStorage.setItem('pending_onboarding_user', data.user.id);
+      }
       navigate('/dashboard');
     } catch (err) {
       setError(err.message);

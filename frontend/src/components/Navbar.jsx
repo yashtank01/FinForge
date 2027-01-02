@@ -4,11 +4,12 @@ import {
   Menu,
   ChevronLeft,
   ShieldCheck,
+  HelpCircle,
 } from 'lucide-react';
 import { clearUserSession, getStoredUser } from '../lib/api';
 import { NAV_LINKS } from '../lib/navigation';
 
-export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
+export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onOpenTutorial }) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = getStoredUser();
@@ -66,17 +67,28 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
       </nav>
 
       {/* Bottom User & Logout Section */}
-      <div className="p-4 border-t border-slate-800 space-y-3">
+      <div className="p-4 border-t border-slate-800 space-y-2">
         {isSidebarOpen && user && (
-          <div className="px-3 py-2 rounded-xl bg-slate-800/60 border border-slate-800">
+          <div className="px-3 py-2 rounded-xl bg-slate-800/60 border border-slate-800 mb-1">
             <p className="text-sm font-semibold text-slate-100 truncate">{user.name}</p>
             <p className="text-xs text-slate-400 truncate">{user.email}</p>
           </div>
         )}
         <button
           type="button"
+          onClick={onOpenTutorial}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-emerald-400 transition-colors ${
+            !isSidebarOpen && 'justify-center'
+          }`}
+          title="App Tutorial"
+        >
+          <HelpCircle size={20} />
+          {isSidebarOpen && <span className="font-medium">App Guide</span>}
+        </button>
+        <button
+          type="button"
           onClick={handleLogout}
-          className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-800 hover:text-slate-100 transition-colors ${
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-slate-100 transition-colors ${
             !isSidebarOpen && 'justify-center'
           }`}
           title="Logout"
