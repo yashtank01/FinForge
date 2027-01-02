@@ -3,22 +3,13 @@ const mongoose = require('mongoose');
 const Budget = require('../models/Budget');
 const Transaction = require('../models/Transaction');
 const { requireAuth } = require('../middleware/auth');
+const {
+  MONTH_REGEX,
+  getCurrentMonthKey,
+  getMonthDateRange,
+} = require('../services/financialSnapshot');
 
 const router = express.Router();
-
-const MONTH_REGEX = /^\d{4}-\d{2}$/;
-
-function getCurrentMonthKey() {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-function getMonthDateRange(monthKey) {
-  const [year, month] = monthKey.split('-').map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
-  const end = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
-  return { start, end };
-}
 
 router.use(requireAuth);
 
@@ -138,30 +129,6 @@ router.post('/', async (req, res, next) => {
     );
 
     return res.status(201).json(budget);
-  } catch (err) {
-    return next(err);
-  }
-});
-
-// Update an existing budget limit by ID
-router.put('/:id', async (req, res, next) => {
-  try {
-    const limit = Number(req.body.limit);
-    if (!Number.isFinite(limit) || limit <= 0) {
-      return res.status(400).json({ message: 'Budget limit must be a positive number' });
-    }
-
-    const budget = await Budget.findById(req.params.id);
-    if (!budget) {
-      return res.status(404).json({ message: 'Budget not found' });
-    }
-    if (budget.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Forbidden' });
-    }
-
-    budget.limit = limit;
-    await budget.save();
-    return res.json(budget);
   } catch (err) {
     return next(err);
   }

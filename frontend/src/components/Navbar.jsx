@@ -1,20 +1,14 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Receipt,
-  Activity,
-  Target,
-  PiggyBank,
-  PieChart,
-  Sparkles,
   LogOut,
   Menu,
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react';
 import { clearUserSession, getStoredUser } from '../lib/api';
+import { NAV_LINKS } from '../lib/navigation';
 
-export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onNavigate }) {
+export default function Navbar({ isSidebarOpen, setIsSidebarOpen }) {
   const location = useLocation();
   const navigate = useNavigate();
   const user = getStoredUser();
@@ -24,20 +18,10 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onNavigate }) 
     navigate('/');
   };
 
-  const navLinks = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Transactions', path: '/transactions', icon: Receipt },
-    { name: 'Budgets', path: '/budgets', icon: PiggyBank },
-    { name: 'Analytics', path: '/analytics', icon: PieChart },
-    { name: 'Goals', path: '/goals', icon: Target },
-    { name: 'Habits', path: '/habits', icon: Activity },
-    { name: 'AI Coach', path: '/ai-coach', icon: Sparkles },
-  ];
-
   return (
     <aside
-      className={`fixed top-0 left-0 h-screen bg-[#0f172a] text-slate-300 transition-all duration-300 flex flex-col z-50 ${
-        isSidebarOpen ? 'w-64 translate-x-0' : 'w-20 -translate-x-full md:translate-x-0'
+      className={`hidden md:flex fixed top-0 left-0 h-screen bg-[#0f172a] text-slate-300 transition-all duration-300 flex-col z-50 ${
+        isSidebarOpen ? 'w-64' : 'w-20'
       }`}
     >
       {/* Header & Toggle Button */}
@@ -45,7 +29,6 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onNavigate }) 
         {isSidebarOpen && (
           <Link
             to="/dashboard"
-            onClick={onNavigate}
             className="flex items-center gap-2 text-emerald-400 font-bold text-xl tracking-tight"
           >
             <ShieldCheck size={24} /> FinForge
@@ -63,14 +46,13 @@ export default function Navbar({ isSidebarOpen, setIsSidebarOpen, onNavigate }) 
 
       {/* Main Navigation */}
       <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto">
-        {navLinks.map((link) => {
+        {NAV_LINKS.map((link) => {
           const Icon = link.icon;
           const isActive = location.pathname === link.path;
           return (
             <Link
               key={link.name}
               to={link.path}
-              onClick={onNavigate}
               className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-colors ${
                 isActive ? 'bg-emerald-500 text-white' : 'hover:bg-slate-800 hover:text-slate-100'
               } ${!isSidebarOpen && 'justify-center'}`}

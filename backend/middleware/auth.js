@@ -26,14 +26,4 @@ function requireAuth(req, res, next) {
   }
 }
 
-/**
- * Ensures the authenticated caller has the `admin` role.
- */
-function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Admin access required' });
-  }
-  return next();
-}
-
-module.exports = { requireAuth, requireAdmin };
+module.exports = { requireAuth };

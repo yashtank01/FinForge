@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, Sparkles, User, AlertCircle, RotateCcw, MessageCircleQuestion } from 'lucide-react';
+import { Bot, Sparkles, User, RotateCcw, MessageCircleQuestion } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 const CURATED_QUESTIONS = [
   {
@@ -102,6 +103,7 @@ export default function AICoach() {
         const saved = Array.isArray(data.messages) ? data.messages : [];
         sessionStorage.setItem('cached_coach_chat', JSON.stringify(saved));
         setMessages(saved.length > 0 ? [INITIAL_MESSAGE, ...saved] : [INITIAL_MESSAGE]);
+        setError('');
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -109,6 +111,8 @@ export default function AICoach() {
           navigate('/auth', { replace: true });
           return;
         }
+        // Gracefully keep local sessionStorage history if remote history route is unavailable
+        if (err.status === 404) return;
         setError(err.message);
       });
 
@@ -162,11 +166,14 @@ export default function AICoach() {
     setError('');
     try {
       await apiRequest('/api/ai/history', { method: 'DELETE' });
-      sessionStorage.removeItem('cached_coach_chat');
-      setMessages([INITIAL_MESSAGE]);
     } catch (err) {
-      setError(err.message);
+      if (err.status !== 404) {
+        setError(err.message);
+        return;
+      }
     }
+    sessionStorage.removeItem('cached_coach_chat');
+    setMessages([INITIAL_MESSAGE]);
   };
 
   return (
@@ -210,12 +217,7 @@ export default function AICoach() {
         </div>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
         <div

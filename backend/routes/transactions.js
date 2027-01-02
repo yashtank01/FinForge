@@ -67,19 +67,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Backward-compatible route with strict ownership check
-router.get('/:userId', async (req, res, next) => {
-  try {
-    if (req.params.userId !== req.user.id) {
-      return res.status(403).json({ message: 'Forbidden' });
-    }
-    const transactions = await Transaction.find({ userId: req.user.id }).sort({ date: -1 });
-    return res.json(transactions);
-  } catch (err) {
-    return next(err);
-  }
-});
-
 // Add a new transaction
 router.post('/', async (req, res, next) => {
   try {

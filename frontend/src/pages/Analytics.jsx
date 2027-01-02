@@ -16,8 +16,8 @@ import {
   LineChart,
   Line,
 } from 'recharts';
-import { AlertCircle } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 const COLORS = ['#f43f5e', '#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#ec4899'];
 
@@ -99,12 +99,7 @@ export default function Analytics() {
         </p>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       {transactions.length === 0 ? (
         <div className="bg-white p-8 sm:p-10 rounded-2xl border border-slate-200 text-center text-slate-500 shadow-sm">

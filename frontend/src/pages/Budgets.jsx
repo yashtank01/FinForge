@@ -7,12 +7,12 @@ import {
   Pencil,
   AlertTriangle,
   CheckCircle2,
-  AlertCircle,
   Sparkles,
   Check,
   Receipt,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 function getCurrentMonth() {
   const now = new Date();
@@ -178,12 +178,7 @@ export default function Budgets() {
         </div>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       {aiPlan && (
         <div className="animate-banner-in bg-emerald-50/70 border border-emerald-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Target, PlusCircle, Trash2, Calendar, Pencil, X, AlertCircle, Clock } from 'lucide-react';
+import { Target, PlusCircle, Trash2, Calendar, Pencil, X, Clock } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 const QUICK_PRESETS = [500, 1000, 5000];
 
@@ -225,12 +226,7 @@ export default function Goals() {
         </p>
       </div>
 
-      {error && (
-        <div className="animate-banner-in flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">

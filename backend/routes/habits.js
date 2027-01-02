@@ -35,19 +35,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Backward-compatible route with ownership check
-router.get('/:userId', async (req, res, next) => {
-  try {
-    if (req.params.userId !== req.user.id) {
-      return res.status(403).json({ message: 'Forbidden' });
-    }
-    const habits = await Habit.find({ userId: req.user.id });
-    return res.json(habits.map(serializeHabit));
-  } catch (err) {
-    return next(err);
-  }
-});
-
 // Add a new habit
 router.post('/', async (req, res, next) => {
   try {

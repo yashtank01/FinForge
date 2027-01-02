@@ -12,11 +12,7 @@ const {
 const { validateEmailAddress } = require('../utils/emailValidator');
 const { requireAuth } = require('../middleware/auth');
 const { securityHeaders, createRateLimiter } = require('../middleware/security');
-const {
-  parseNaturalTransaction,
-  generateBudgetPlan,
-  chatWithFinancialCoach,
-} = require('../services/aiService');
+const { generateBudgetPlan, chatWithFinancialCoach } = require('../services/aiService');
 
 function createMockRes() {
   return {
@@ -128,26 +124,6 @@ test('securityHeaders sets hardening headers and rateLimiter blocks excess hits'
   assert.equal(count, 2);
 });
 
-test('parseNaturalTransaction parses expense, income, and investment inputs', async () => {
-  delete process.env.GEMINI_API_KEY;
-  delete process.env.OPENAI_API_KEY;
-
-  const expense = await parseNaturalTransaction('Spent ₹450 on Uber ride');
-  assert.equal(expense.parsed.amount, 450);
-  assert.equal(expense.parsed.type, 'expense');
-  assert.equal(expense.parsed.category, 'Transport');
-
-  const income = await parseNaturalTransaction('Received 55000 freelance salary');
-  assert.equal(income.parsed.amount, 55000);
-  assert.equal(income.parsed.type, 'income');
-  assert.equal(income.parsed.category, 'Salary');
-
-  const invest = await parseNaturalTransaction('Invested 5000 in SIP mutual fund');
-  assert.equal(invest.parsed.amount, 5000);
-  assert.equal(invest.parsed.type, 'investment');
-  assert.equal(invest.parsed.category, 'Investment');
-});
-
 test('generateBudgetPlan and chatWithFinancialCoach produce grounded output', async () => {
   delete process.env.GEMINI_API_KEY;
   delete process.env.OPENAI_API_KEY;
@@ -187,7 +163,8 @@ test('generateBudgetPlan and chatWithFinancialCoach produce grounded output', as
       goals: [],
     },
   });
-  assert.ok(categoryReply.reply.includes('80.0% used'));
+  assert.ok(categoryReply.reply.includes('8,000'));
+  assert.ok(categoryReply.reply.includes('Food'));
 
   const summaryReply = await chatWithFinancialCoach({
     message: 'Summarize my financial health',

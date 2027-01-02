@@ -10,9 +10,9 @@ import {
   Pencil,
   Trophy,
   X,
-  AlertCircle,
 } from 'lucide-react';
 import { apiRequest, readSessionJson } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 function isSameCalendarDay(a, b) {
   return (
@@ -164,12 +164,7 @@ export default function Habits() {
         </p>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">

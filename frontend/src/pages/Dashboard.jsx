@@ -5,13 +5,13 @@ import {
   TrendingDown,
   Wallet,
   Bell,
-  AlertCircle,
   Sparkles,
   AlertTriangle,
   ArrowRight,
   X,
 } from 'lucide-react';
 import { apiRequest, getStoredUser, readSessionJson } from '../lib/api';
+import ErrorBanner from '../components/ErrorBanner';
 
 function ScoreRing({ score, hasData = true }) {
   const radius = 42;
@@ -143,12 +143,7 @@ export default function Dashboard() {
           your real-time financial health.
         </p>
 
-        {error && (
-          <div className="mt-4 flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-            <AlertCircle size={18} />
-            <span>{error}</span>
-          </div>
-        )}
+        <ErrorBanner message={error} onDismiss={() => setError('')} className="mt-4" />
 
         {showHabitAlert && pendingHabitsCount > 0 && (
           <div className="animate-banner-in mt-4 flex items-center justify-between gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl shadow-sm">

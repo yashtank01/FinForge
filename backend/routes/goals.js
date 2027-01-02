@@ -16,19 +16,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Backward-compatible route with ownership check
-router.get('/:userId', async (req, res, next) => {
-  try {
-    if (req.params.userId !== req.user.id) {
-      return res.status(403).json({ message: 'Forbidden' });
-    }
-    const goals = await Goal.find({ userId: req.user.id });
-    return res.json(goals);
-  } catch (err) {
-    return next(err);
-  }
-});
-
 // Add a new goal
 router.post('/', async (req, res, next) => {
   try {
