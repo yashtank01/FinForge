@@ -159,7 +159,7 @@ export default function Budgets() {
             type="button"
             onClick={handleGenerateAiPlan}
             disabled={isGeneratingPlan}
-            className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm transition-colors disabled:opacity-50"
+            className="pressable w-full sm:w-auto justify-center bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 text-sm disabled:opacity-50"
           >
             <Sparkles size={16} className="text-emerald-400" />
             {isGeneratingPlan ? 'Analyzing...' : 'AI Budget Suggestion'}
@@ -208,7 +208,7 @@ export default function Budgets() {
         </div>
       )}
 
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="animate-card-enter bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">
@@ -332,16 +332,20 @@ export default function Budgets() {
       )}
 
       {expenseBreakdown.length > 0 && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div
+          style={{ animationDelay: '90ms' }}
+          className="animate-card-enter bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4"
+        >
           <div className="flex items-center gap-2">
             <Receipt size={18} className="text-slate-500" />
             <h3 className="text-lg font-bold text-slate-800">Top Expenses in {month}</h3>
           </div>
           <div className="space-y-2.5">
-            {expenseBreakdown.map((item) => (
+            {expenseBreakdown.map((item, idx) => (
               <div
                 key={item.title}
-                className="flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm"
+                style={{ animationDelay: `${Math.min(idx, 8) * 40}ms` }}
+                className="animate-list-enter flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm"
               >
                 <div>
                   <span className="font-semibold text-slate-800">{item.title}</span>

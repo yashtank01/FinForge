@@ -228,7 +228,7 @@ export default function Goals() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="animate-card-enter bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
             {editingGoalId ? 'Edit Goal' : 'Create Goal'}

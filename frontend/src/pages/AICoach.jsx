@@ -89,10 +89,20 @@ export default function AICoach() {
     return cached.length > 0 ? [INITIAL_MESSAGE, ...cached] : [INITIAL_MESSAGE];
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingState, setStreamingState] = useState(null);
   const [provider, setProvider] = useState('');
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
   const chatContainerRef = useRef(null);
+  const streamIntervalRef = useRef(null);
+
+  const stopStreaming = () => {
+    if (streamIntervalRef.current) {
+      clearInterval(streamIntervalRef.current);
+      streamIntervalRef.current = null;
+    }
+    setStreamingState(null);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -103,6 +113,7 @@ export default function AICoach() {
         const saved = Array.isArray(data.messages) ? data.messages : [];
         sessionStorage.setItem('cached_coach_chat', JSON.stringify(saved));
         setMessages(saved.length > 0 ? [INITIAL_MESSAGE, ...saved] : [INITIAL_MESSAGE]);
+        if (data.provider) setProvider(data.provider);
         setError('');
       })
       .catch((err) => {
@@ -118,6 +129,7 @@ export default function AICoach() {
 
     return () => {
       isMounted = false;
+      stopStreaming();
     };
   }, [navigate]);
 
@@ -125,10 +137,27 @@ export default function AICoach() {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
     }
-  }, [messages, isLoading]);
+  }, [messages, isLoading, streamingState]);
+
+  const startWordStream = (messageIndex, fullReply) => {
+    stopStreaming();
+    const tokens = fullReply.match(/\S+\s*/g) || [fullReply];
+    let shown = 0;
+    setStreamingState({ messageIndex, text: '' });
+
+    streamIntervalRef.current = setInterval(() => {
+      shown += 1;
+      const partial = tokens.slice(0, shown).join('').replace(/\*\*([^*\n]*)$/, '$1');
+      if (shown >= tokens.length) {
+        stopStreaming();
+      } else {
+        setStreamingState({ messageIndex, text: partial });
+      }
+    }, 28);
+  };
 
   const askQuestion = async (questionText) => {
-    if (isLoading) return;
+    if (isLoading || streamingState) return;
 
     setError('');
     const nextMessages = [...messages, { role: 'user', content: questionText }];
@@ -151,6 +180,7 @@ export default function AICoach() {
       const updated = [...nextMessages, { role: 'assistant', content: data.reply }];
       setMessages(updated);
       sessionStorage.setItem('cached_coach_chat', JSON.stringify(updated.slice(1)));
+      startWordStream(updated.length - 1, data.reply);
     } catch (err) {
       if (err.status === 401) {
         navigate('/auth', { replace: true });
@@ -163,6 +193,7 @@ export default function AICoach() {
   };
 
   const handleReset = async () => {
+    stopStreaming();
     setError('');
     try {
       await apiRequest('/api/ai/history', { method: 'DELETE' });
@@ -176,11 +207,13 @@ export default function AICoach() {
     setMessages([INITIAL_MESSAGE]);
   };
 
+  const isBusy = isLoading || Boolean(streamingState);
+
   return (
     <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2 tracking-tight">
             <Sparkles className="text-emerald-500 shrink-0" size={26} /> AI Financial Coach
           </h1>
           <p className="text-slate-500 mt-1 text-sm sm:text-base">
@@ -190,26 +223,31 @@ export default function AICoach() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {snapshot && (
-            <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full">
+            <span className="animate-banner-in text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full">
               Health Score: {snapshot.score}/100 ({snapshot.grade})
             </span>
           )}
           {provider && (
             <span
+              title={
+                provider === 'finforge-engine'
+                  ? 'Running local built-in FinForge Engine (add GEMINI_API_KEY in backend/.env to enable Gemini)'
+                  : `Powered by ${provider} LLM`
+              }
               className={`text-xs font-semibold px-3 py-1.5 rounded-full uppercase tracking-wider ${
                 provider === 'finforge-engine'
                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                   : 'bg-slate-900 text-white'
               }`}
             >
-              {provider === 'finforge-engine' ? 'FinForge AI Engine' : `${provider} LLM`}
+              {provider === 'finforge-engine' ? 'FinForge Engine' : `${provider} LLM`}
             </span>
           )}
           {messages.length > 1 && (
             <button
               type="button"
               onClick={handleReset}
-              className="text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1 transition-colors"
+              className="pressable text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full flex items-center gap-1"
             >
               <RotateCcw size={13} /> Clear
             </button>
@@ -219,13 +257,16 @@ export default function AICoach() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+      <div className="animate-card-enter bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
         <div
           ref={chatContainerRef}
-          className="h-[46vh] min-h-[280px] max-h-[420px] overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5"
+          className="h-[44vh] min-h-[260px] max-h-[430px] overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-5 scroll-smooth"
         >
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
+            const isCurrentlyStreaming = streamingState?.messageIndex === idx;
+            const visibleContent = isCurrentlyStreaming ? streamingState.text : msg.content;
+
             return (
               <div
                 key={idx}
@@ -239,14 +280,23 @@ export default function AICoach() {
                 <div
                   className={`max-w-[88%] sm:max-w-[82%] rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm space-y-1.5 ${
                     isUser
-                      ? 'bg-slate-900 text-white rounded-br-sm'
+                      ? 'bg-slate-900 text-white rounded-br-sm shadow-xs'
                       : 'bg-slate-50 text-slate-700 border border-slate-100 rounded-bl-sm'
                   }`}
                 >
-                  {isUser ? <p>{msg.content}</p> : renderFormattedText(msg.content)}
+                  {isUser ? (
+                    <p>{visibleContent}</p>
+                  ) : (
+                    <>
+                      {renderFormattedText(visibleContent)}
+                      {isCurrentlyStreaming && (
+                        <span className="inline-block w-1.5 h-4 bg-emerald-500 align-middle ml-1 rounded-xs animate-cursor-blink" />
+                      )}
+                    </>
+                  )}
                 </div>
                 {isUser && (
-                  <div className="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                     <User size={18} />
                   </div>
                 )}
@@ -255,30 +305,56 @@ export default function AICoach() {
           })}
 
           {isLoading && (
-            <div className="flex gap-3 justify-start">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                <Bot size={20} />
+            <div className="animate-banner-in flex gap-2.5 sm:gap-3 justify-start">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                <Bot size={18} />
               </div>
-              <div className="bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-500">
-                Analyzing your financial data...
+              <div className="bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-500 flex items-center gap-2">
+                <span>Analyzing your financial data</span>
+                <span className="flex items-center gap-1">
+                  <span
+                    style={{ animationDelay: '0ms' }}
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-typing-dot"
+                  />
+                  <span
+                    style={{ animationDelay: '160ms' }}
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-typing-dot"
+                  />
+                  <span
+                    style={{ animationDelay: '320ms' }}
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-typing-dot"
+                  />
+                </span>
               </div>
             </div>
           )}
         </div>
 
-        <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-            <MessageCircleQuestion size={15} className="text-emerald-600" />
-            Choose a Financial Question
+        <div className="p-3.5 sm:p-5 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <MessageCircleQuestion size={15} className="text-emerald-600" />
+              Choose a Financial Question
+            </div>
+            {streamingState && (
+              <button
+                type="button"
+                onClick={stopStreaming}
+                className="text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+              >
+                Show full answer
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {CURATED_QUESTIONS.map((item) => (
+            {CURATED_QUESTIONS.map((item, idx) => (
               <button
                 key={item.label}
                 type="button"
-                disabled={isLoading}
+                disabled={isBusy}
+                style={{ animationDelay: `${Math.min(idx, 7) * 35}ms` }}
                 onClick={() => askQuestion(item.label)}
-                className="text-left bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl px-3.5 sm:px-4 py-3 transition-all shadow-xs flex items-center justify-between gap-2.5 disabled:opacity-50 group"
+                className="animate-card-enter pressable text-left bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl px-3.5 sm:px-4 py-3 shadow-2xs flex items-center justify-between gap-2.5 disabled:opacity-50 group"
               >
                 <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-emerald-800">
                   {item.label}

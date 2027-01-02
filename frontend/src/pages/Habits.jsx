@@ -166,7 +166,7 @@ export default function Habits() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="animate-card-enter bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
             {editingHabitId ? 'Edit Habit' : 'New Habit'}
@@ -212,7 +212,7 @@ export default function Habits() {
           </div>
           <button
             type="submit"
-            className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-colors"
+            className="pressable w-full md:w-auto bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2"
           >
             <PlusCircle size={20} /> {editingHabitId ? 'Update Habit' : 'Create Habit'}
           </button>

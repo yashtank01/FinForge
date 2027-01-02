@@ -1,5 +1,11 @@
 const { ALLOWED_CATEGORIES } = require('../utils/categorize');
 
+function getConfiguredAiProvider() {
+  if (process.env.GEMINI_API_KEY?.trim()) return 'gemini';
+  if (process.env.OPENAI_API_KEY?.trim()) return 'openai';
+  return 'finforge-engine';
+}
+
 /**
  * Calls configured LLM provider (Gemini or OpenAI) with a timeout. Returns null if unconfigured or failed.
  */
@@ -304,6 +310,7 @@ ${JSON.stringify(financialContext)}`;
 }
 
 module.exports = {
+  getConfiguredAiProvider,
   generateBudgetPlan,
   chatWithFinancialCoach,
 };

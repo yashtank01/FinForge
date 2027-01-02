@@ -2,7 +2,11 @@ const express = require('express');
 const CoachChat = require('../models/CoachChat');
 const { requireAuth } = require('../middleware/auth');
 const { getUserFinancialSnapshot } = require('../services/financialSnapshot');
-const { generateBudgetPlan, chatWithFinancialCoach } = require('../services/aiService');
+const {
+  getConfiguredAiProvider,
+  generateBudgetPlan,
+  chatWithFinancialCoach,
+} = require('../services/aiService');
 
 const router = express.Router();
 
@@ -32,7 +36,10 @@ router.post('/budget-plan', async (req, res, next) => {
 router.get('/history', async (req, res, next) => {
   try {
     const chat = await CoachChat.findOne({ userId: req.user.id }).lean();
-    return res.json({ messages: chat?.messages || [] });
+    return res.json({
+      messages: chat?.messages || [],
+      provider: getConfiguredAiProvider(),
+    });
   } catch (err) {
     return next(err);
   }

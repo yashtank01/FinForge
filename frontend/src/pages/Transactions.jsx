@@ -203,7 +203,7 @@ export default function Transactions() {
           type="button"
           onClick={handleExportCsv}
           disabled={filteredTransactions.length === 0}
-          className="w-full sm:w-auto justify-center bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 transition-colors disabled:opacity-50"
+          className="pressable w-full sm:w-auto justify-center bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl flex items-center gap-2 disabled:opacity-50"
         >
           <Download size={18} /> Export CSV
         </button>
@@ -211,7 +211,7 @@ export default function Transactions() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="animate-card-enter bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
             {editingId ? 'Edit Transaction' : 'New Transaction'}
@@ -284,14 +284,17 @@ export default function Transactions() {
           </div>
           <button
             type="submit"
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-4 rounded-xl flex justify-center items-center gap-2 transition-colors"
+            className="pressable w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-4 rounded-xl flex justify-center items-center gap-2"
           >
             <PlusCircle size={18} /> {editingId ? 'Update' : 'Add'}
           </button>
         </form>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div
+        style={{ animationDelay: '70ms' }}
+        className="animate-card-enter bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-slate-800">
@@ -348,10 +351,11 @@ export default function Transactions() {
                 : 'No transactions match your current filters.'}
             </p>
           ) : null}
-          {filteredTransactions.map((t) => (
+          {filteredTransactions.map((t, idx) => (
             <div
               key={t._id}
-              className="flex justify-between items-center p-3.5 sm:p-4 border border-slate-100 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors gap-3"
+              style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
+              className="animate-list-enter flex justify-between items-center p-3.5 sm:p-4 border border-slate-100 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors gap-3"
             >
               <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                 <div

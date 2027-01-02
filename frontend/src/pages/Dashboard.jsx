@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   TrendingUp,
@@ -14,22 +14,47 @@ import { apiRequest, getStoredUser, readSessionJson } from '../lib/api';
 import ErrorBanner from '../components/ErrorBanner';
 
 function ScoreRing({ score, hasData = true }) {
+  const targetScore = Math.max(0, Math.min(100, Number(score) || 0));
+  const [displayScore, setDisplayScore] = useState(0);
+  const currentScoreRef = useRef(0);
+
+  useEffect(() => {
+    let frameId;
+    const fromScore = currentScoreRef.current;
+    const duration = 680;
+    const startTime = performance.now();
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextValue = Math.round(fromScore + (targetScore - fromScore) * eased);
+      currentScoreRef.current = nextValue;
+      setDisplayScore(nextValue);
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [targetScore]);
+
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
+  const offset = circumference - (displayScore / 100) * circumference;
   const strokeColor = !hasData
     ? '#cbd5e1'
-    : score >= 80
+    : targetScore >= 80
       ? '#10b981'
-      : score >= 60
+      : targetScore >= 60
         ? '#3b82f6'
-        : score >= 40
+        : targetScore >= 40
           ? '#f59e0b'
           : '#ef4444';
 
   return (
-    <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
-      <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+    <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+      <svg className="w-24 h-24 sm:w-28 sm:h-28 -rotate-90 drop-shadow-xs" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r={radius} stroke="#e2e8f0" strokeWidth="10" fill="none" />
         <circle
           cx="50"
@@ -41,11 +66,13 @@ function ScoreRing({ score, hasData = true }) {
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           fill="none"
-          className="transition-all duration-700"
+          className="transition-[stroke] duration-500"
         />
       </svg>
       <div className="absolute text-center">
-        <span className="text-2xl font-extrabold text-slate-800">{score}</span>
+        <span className="text-xl sm:text-2xl font-extrabold text-slate-800 tabular-nums">
+          {displayScore}
+        </span>
         <span className="block text-[10px] font-semibold uppercase text-slate-400">/ 100</span>
       </div>
     </div>
@@ -58,7 +85,9 @@ export default function Dashboard() {
 
   const [transactions, setTransactions] = useState(() => readSessionJson('cached_trans', []));
   const [habits, setHabits] = useState(() => readSessionJson('cached_habits', []));
-  const [healthSummary, setHealthSummary] = useState(null);
+  const [healthSummary, setHealthSummary] = useState(() =>
+    readSessionJson('cached_health_summary', null)
+  );
   const [showHabitAlert, setShowHabitAlert] = useState(true);
   const [showBudgetAlert, setShowBudgetAlert] = useState(true);
   const [error, setError] = useState('');
@@ -73,35 +102,42 @@ export default function Dashboard() {
 
     let isMounted = true;
 
-    const fetchDashboardData = async () => {
-      try {
-        const [transData, habData, summaryData] = await Promise.all([
-          apiRequest('/api/transactions'),
-          apiRequest('/api/habits'),
-          apiRequest('/api/analytics/summary'),
-        ]);
+    const handleFetchError = (err) => {
+      if (!isMounted) return;
+      if (err.status === 401) {
+        navigate('/auth', { replace: true });
+        return;
+      }
+      setError(err.message);
+    };
 
+    // Fetch each resource independently so Health Score updates immediately without waiting for other endpoints
+    apiRequest('/api/transactions')
+      .then((transData) => {
         if (!isMounted) return;
-
         const sortedTrans = [...transData].sort((a, b) => new Date(b.date) - new Date(a.date));
         setTransactions(sortedTrans);
         sessionStorage.setItem('cached_trans', JSON.stringify(sortedTrans));
+        setError('');
+      })
+      .catch(handleFetchError);
 
+    apiRequest('/api/habits')
+      .then((habData) => {
+        if (!isMounted) return;
         setHabits(habData);
         sessionStorage.setItem('cached_habits', JSON.stringify(habData));
-        setHealthSummary(summaryData);
-        setError('');
-      } catch (err) {
-        if (!isMounted) return;
-        if (err.status === 401) {
-          navigate('/auth', { replace: true });
-          return;
-        }
-        setError(err.message);
-      }
-    };
+      })
+      .catch(handleFetchError);
 
-    fetchDashboardData();
+    apiRequest('/api/analytics/summary')
+      .then((summaryData) => {
+        if (!isMounted) return;
+        setHealthSummary(summaryData);
+        sessionStorage.setItem('cached_health_summary', JSON.stringify(summaryData));
+      })
+      .catch(handleFetchError);
+
     return () => {
       isMounted = false;
     };
@@ -135,10 +171,12 @@ export default function Dashboard() {
   }, [pendingHabitsCount, budgetAlerts.length]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+    <div className="max-w-7xl mx-auto space-y-5 sm:space-y-8">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Financial Overview</h1>
-        <p className="text-slate-500 mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 tracking-tight">
+          Financial Overview
+        </h1>
+        <p className="text-slate-500 mt-1 text-sm sm:text-base">
           Welcome back, <span className="font-semibold text-emerald-600">{user?.name}</span>! Here is
           your real-time financial health.
         </p>
@@ -196,78 +234,104 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
         <div
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+          className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm"
         >
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Net Worth</p>
-              <h3 className="text-2xl font-bold text-slate-800 mt-1">
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-medium text-slate-500">Total Net Worth</p>
+              <h3 className="text-lg sm:text-2xl font-bold text-slate-800 mt-1 truncate">
                 {netWorth < 0 ? '-' : ''}₹{Math.abs(netWorth).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Cash: {cashBalance < 0 ? '-' : ''}₹{Math.abs(cashBalance).toLocaleString()} • Invested: ₹{investments.toLocaleString()}
+              <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1 truncate">
+                Cash: {cashBalance < 0 ? '-' : ''}₹{Math.abs(cashBalance).toLocaleString()} • Inv: ₹
+                {investments.toLocaleString()}
               </p>
             </div>
-            <div className="bg-emerald-100 text-emerald-600 p-2 rounded-xl">
-              <Wallet size={20} />
+            <div className="bg-emerald-100 text-emerald-600 p-2 rounded-xl shrink-0">
+              <Wallet size={18} className="sm:w-5 sm:h-5" />
             </div>
           </div>
         </div>
 
         <div
           style={{ animationDelay: '60ms' }}
-          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+          className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm"
         >
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Income</p>
-              <h3 className="text-2xl font-bold text-emerald-600 mt-1">₹{income.toLocaleString()}</h3>
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-medium text-slate-500">Total Income</p>
+              <h3 className="text-lg sm:text-2xl font-bold text-emerald-600 mt-1 truncate">
+                ₹{income.toLocaleString()}
+              </h3>
             </div>
-            <div className="bg-blue-100 text-blue-600 p-2 rounded-xl">
-              <TrendingUp size={20} />
+            <div className="bg-blue-100 text-blue-600 p-2 rounded-xl shrink-0">
+              <TrendingUp size={18} className="sm:w-5 sm:h-5" />
             </div>
           </div>
         </div>
 
         <div
           style={{ animationDelay: '120ms' }}
-          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+          className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm"
         >
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Expenses</p>
-              <h3 className="text-2xl font-bold text-red-500 mt-1">₹{expenses.toLocaleString()}</h3>
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-medium text-slate-500">Total Expenses</p>
+              <h3 className="text-lg sm:text-2xl font-bold text-red-500 mt-1 truncate">
+                ₹{expenses.toLocaleString()}
+              </h3>
             </div>
-            <div className="bg-red-100 text-red-600 p-2 rounded-xl">
-              <TrendingDown size={20} />
+            <div className="bg-red-100 text-red-600 p-2 rounded-xl shrink-0">
+              <TrendingDown size={18} className="sm:w-5 sm:h-5" />
             </div>
           </div>
         </div>
 
         <div
           style={{ animationDelay: '180ms' }}
-          className="animate-card-enter card-hover bg-white p-6 rounded-2xl border border-slate-200 shadow-sm"
+          className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm"
         >
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Investments</p>
-              <h3 className="text-2xl font-bold text-purple-600 mt-1">
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-medium text-slate-500">Investments</p>
+              <h3 className="text-lg sm:text-2xl font-bold text-purple-600 mt-1 truncate">
                 ₹{investments.toLocaleString()}
               </h3>
             </div>
-            <div className="bg-purple-100 text-purple-600 p-2 rounded-xl">
-              <TrendingUp size={20} />
+            <div className="bg-purple-100 text-purple-600 p-2 rounded-xl shrink-0">
+              <TrendingUp size={18} className="sm:w-5 sm:h-5" />
             </div>
           </div>
         </div>
       </div>
 
-      {healthSummary && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {!healthSummary ? (
+        <div
+          style={{ animationDelay: '210ms' }}
+          className="animate-card-enter bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6"
+        >
+          <div className="flex flex-col sm:flex-row items-center gap-5">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full skeleton-shimmer shrink-0" />
+            <div className="flex-1 w-full space-y-3">
+              <div className="h-5 w-48 rounded-lg skeleton-shimmer" />
+              <div className="h-4 w-64 rounded-lg skeleton-shimmer" />
+              <div className="flex flex-wrap gap-2">
+                <div className="h-6 w-24 rounded-lg skeleton-shimmer" />
+                <div className="h-6 w-24 rounded-lg skeleton-shimmer" />
+                <div className="h-6 w-24 rounded-lg skeleton-shimmer" />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{ animationDelay: '210ms' }}
+          className="animate-card-enter card-hover bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
               <ScoreRing score={healthSummary.score} hasData={healthSummary.hasData !== false} />
               <div>
@@ -283,7 +347,7 @@ export default function Dashboard() {
                     {healthSummary.metrics.savingsRate}%
                   </span>
                 </p>
-                <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3 text-xs font-semibold">
+                <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 sm:gap-2 mt-3 text-[11px] sm:text-xs font-semibold">
                   <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
                     Savings {healthSummary.breakdown.savingsScore}/30
                   </span>
@@ -328,7 +392,10 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <div
+        style={{ animationDelay: '270ms' }}
+        className="animate-card-enter bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6"
+      >
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold text-slate-800">Recent Activity</h3>
           <Link
@@ -347,11 +414,12 @@ export default function Dashboard() {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {transactions.slice(0, 5).map((t) => (
+          <div className="space-y-3">
+            {transactions.slice(0, 5).map((t, idx) => (
               <div
                 key={t._id}
-                className="flex justify-between items-center gap-3 p-3.5 sm:p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors"
+                style={{ animationDelay: `${290 + idx * 45}ms` }}
+                className="animate-list-enter flex justify-between items-center gap-3 p-3.5 sm:p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors"
               >
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   <div

@@ -107,10 +107,13 @@ export default function Analytics() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 min-w-0">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            <div
+              style={{ animationDelay: '0ms' }}
+              className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 min-w-0"
+            >
               <h3 className="text-lg font-bold text-slate-800 mb-4 sm:mb-6">Net Worth Trajectory</h3>
-              <div className="h-64 sm:h-72">
+              <div className="h-56 sm:h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -141,7 +144,10 @@ export default function Analytics() {
               </div>
             </div>
 
-            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col min-w-0">
+            <div
+              style={{ animationDelay: '75ms' }}
+              className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col min-w-0"
+            >
               <h3 className="text-lg font-bold text-slate-800 mb-2">Expense Breakdown by Category</h3>
               {pieData.length > 0 ? (
                 <>
@@ -188,11 +194,14 @@ export default function Analytics() {
             </div>
           </div>
 
-          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm min-w-0">
+          <div
+            style={{ animationDelay: '150ms' }}
+            className="animate-card-enter card-hover bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm min-w-0"
+          >
             <h3 className="text-lg font-bold text-slate-800 mb-4 sm:mb-6">
               Cash Flow (Income, Expenses &amp; Investments)
             </h3>
-            <div className="h-64 sm:h-80">
+            <div className="h-56 sm:h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} barGap={6}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
